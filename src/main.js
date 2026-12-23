@@ -114,7 +114,14 @@ const ui = createUI({
 ctl = initInteraction({ camera, canvas, L, paint, roof, boards, sky, ui, snapshot });
 
 // ✨ photoreal view through Higgsfield (only shown when server.mjs has an API key)
-initRealistic({ canvas, context: () => ({ level: ctl.level(), night }), toast: msg => ui.toast(msg) });
+initRealistic({
+  canvas, toast: msg => ui.toast(msg),
+  context: () => {
+    const level = ctl.level(), dir = camera.getWorldDirection(new THREE.Vector3());
+    return { level, night, view: level === 'stadium' ? (dir.y < -0.93 ? 'nadir' : 'exterior') : level,    // straight down vs. seen from outside
+      clean: fn => ctl.clean(() => { renderer.render(scene, camera); return fn(); }) };
+  },
+});
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;

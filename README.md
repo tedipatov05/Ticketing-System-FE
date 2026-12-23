@@ -77,7 +77,7 @@ An order is limited to **6 seats in one stand**.
 
 ## Photoreal mode (Higgsfield AI)
 
-The 3D scene is real-time, so it can only look so real. The **✨ Realistic** button in the top bar sends a picture of your current view to [Higgsfield](https://docs.higgsfield.ai) and shows an AI-made photograph of it next to the 3D render, with a before/after slider and a download button. It works at every step (overview, stand, block, seat, VIP).
+The 3D scene is real-time, so it can only look so real. The **✨ Realistic** button in the top bar sends a picture of your current 3D view to [Higgsfield](https://docs.higgsfield.ai) and shows an AI-made photograph of it next to the 3D render, with a before/after slider and a download button. It works at every step (overview, stand, block, seat, VIP).
 
 1. Create an API key in the [Higgsfield console](https://console.higgsfield.ai).
 2. Copy `.env.example` to `.env` (not into `.env.example`, which is committed) and fill in the two values. The console may show them as one `id:secret` string. The part before the colon is the ID, the part after it is the secret:
@@ -87,13 +87,26 @@ The 3D scene is real-time, so it can only look so real. The **✨ Realistic** bu
    ```
 3. Start the app with `npm start`. The terminal says whether photoreal mode is on, and the ✨ button appears.
 
-How it works: the browser never sees your key. `server.mjs` uploads the screenshot to Higgsfield storage, starts an image edit with the **Qwen Image 3** model (`POST /alibaba/qwen-image-3/edit`), polls until it is done and streams the picture back. The prompt tells the model to keep the camera angle and layout and only make the materials, light and surroundings look real. It changes with the step you are on and with day or night.
+How it works: the browser never sees your key. The method follows the Omnya Lab stadium guide: the 3D frame is the **only** reference and the prompt says what is in it.
+1. The browser renders a **clean** frame (no orange picks, hovers or lit armchairs), centre-crops it to **16:9** and scales it to at most 1920 px wide.
+2. `server.mjs` uploads it to Higgsfield storage and starts an image edit, one prompt per view (overview from above, from outside, stand, block, seat, view from the seat, VIP row, skybox). Every prompt names what the frame shows, then says "same camera, same framing and same geometry, change only materials, light and realism, add nothing", and ends with "no people, no added text, no orange or highlighted seats".
+3. It polls until the picture is ready and streams it back, and the before and after share the same 16:9 frame, so the slider lines up exactly.
+
+**Which model:** set `HF_MODEL` in `.env`.
+
+| `HF_MODEL` | Model | Notes |
+| --- | --- | --- |
+| `qwen` (default) | Qwen Image 3 edit | takes a negative prompt too |
+| `muse` | Muse Image 2.0 edit | $0.01 per image according to the docs |
+
+The guide itself uses **Seedream 5.5** (about 3.5 credits a photo at 2K), but Higgsfield's public API docs don't list Seedream. If your console shows a Seedream endpoint, put its path in `.env` as `HF_MODEL_PATH=/path/from/console` (and `HF_MODEL_LABEL=Seedream 5.5`). A custom path gets the plain body `prompt`, `image_urls`, `resolution`, `aspect_ratio`, which most Higgsfield edit endpoints accept.
 
 Good to know:
 - **Each click costs Higgsfield credits.** At most two pictures are generated at once.
 - **Keep the server on your own machine.** It listens on `127.0.0.1` on purpose. Anyone who can reach the ✨ endpoint can spend your credits, so don't expose it publicly without adding authentication. `.env` is git-ignored and the server refuses to serve it.
+- **Day looks best.** The guide tried a night version with floodlights and threw it away, because the bright, saturated day sold better. Night mode still works, so judge it yourself.
 - The result is an AI interpretation. Fine details such as seat counts, lettering and signs can drift, so it's for atmosphere, not for accuracy.
-- The integration was written from Higgsfield's public docs and tested against a local stand-in for their API. Their model names and request fields may change, so check [docs.higgsfield.ai](https://docs.higgsfield.ai/docs/models/qwen-image-3/edit.md) if a request is rejected. The model path is one constant (`MODEL_PATH`) in `server.mjs`.
+- The integration was written from Higgsfield's public docs and tested against a local stand-in for their API. Their model names and request fields may change, so check [docs.higgsfield.ai](https://docs.higgsfield.ai/docs/models/qwen-image-3/edit.md) if a request is rejected. The models are listed at the top of `server.mjs` (`MODELS`).
 
 ## Project structure
 
