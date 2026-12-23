@@ -9,6 +9,7 @@ import { buildSky, addLights } from './lighting.js';
 import { buildPitch, buildFacade, buildRoof, buildSkyboxes, buildScoreboard, buildPark, buildConcourseSigns } from './stadium.js';
 import { initInteraction } from './interaction.js';
 import { createUI } from './ticket.js';
+import { initRealistic } from './realistic.js';
 import { lin } from './materials.js';
 
 const canvas = document.getElementById('c');
@@ -111,6 +112,9 @@ const ui = createUI({
   onTogether: n => ctl.together(n),
 });
 ctl = initInteraction({ camera, canvas, L, paint, roof, boards, sky, ui, snapshot });
+
+// ✨ photoreal view through Higgsfield (only shown when server.mjs has an API key)
+initRealistic({ canvas, context: () => ({ level: ctl.level(), night }), toast: msg => ui.toast(msg) });
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;

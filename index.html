@@ -16,7 +16,9 @@
   #bar svg{width:34px;height:34px;flex-shrink:0}
   #bar .nm{font-size:20px;font-weight:900;letter-spacing:4px;font-family:"Arial Black",system-ui,sans-serif}
   #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
-  #night-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
+  #real-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffd9a0aa;border-radius:8px;background:linear-gradient(135deg,#ffffff26,#ffffff10);color:#fff;font:700 12px/1 system-ui;cursor:pointer}
+  #real-btn:hover{background:#ffffff40} #real-btn:disabled{opacity:.5;cursor:default}
+  #night-btn{margin-left:0;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
   #night-btn:hover{background:#00000055}
 
   /* legend */
@@ -132,6 +134,7 @@
     .ticket{width:calc(100vw - 12px);height:176px}
     .ticket .view{flex-basis:32%} .ticket .stub{flex-basis:60px}
     #hint,#leg{display:none}
+    #real-btn{padding:0 8px}
     #cart{width:calc(100vw - 28px);max-height:44vh;top:auto;bottom:14px}
   }
 
@@ -191,6 +194,31 @@
   #order .of .ok{background:linear-gradient(135deg,#ff8a1e,#ff6000);color:#fff;box-shadow:0 2px 12px #ff600055} #order .of .ok:hover{filter:brightness(1.08)}
   #order .dn{display:none;padding:34px 20px;text-align:center;font-size:22px;font-weight:900;color:#1f8c3a}
   #order.done .oh,#order.done .ol,#order.done .of{display:none} #order.done .dn{display:block}
+
+  /* ✨ photoreal viewer: the 3D render and the AI photograph with a before / after slider */
+  #photo{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;background:#05070acc;backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+  #photo.on{opacity:1;pointer-events:auto}
+  #photo .ph{width:min(1180px,calc(100vw - 24px));background:#12151b;border:1px solid #2a2f38;border-radius:14px;box-shadow:0 24px 70px #000c;overflow:hidden;color:#cfd4da}
+  #photo .ph-h{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:14px} #photo .ph-h b{color:#fff}
+  #photo .ph-s{color:#8a929c;font-size:12px} #photo .ph-x{margin-left:auto;width:28px;height:28px;border:0;border-radius:50%;background:#ffffff14;color:#fff;font-size:18px;cursor:pointer}
+  #photo .ph-x:hover{background:#c3121f}
+  #photo .ph-st{position:relative;aspect-ratio:16/9;max-height:calc(100vh - 150px);max-width:calc((100vh - 150px) * var(--ar,1.78));margin:0 auto;background:#000;overflow:hidden;user-select:none}
+  #photo .ph-st img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  #photo .ph-b{clip-path:inset(0 0 0 100%)}
+  #photo .ph-cut{position:absolute;top:0;bottom:0;left:100%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 12px #000a;pointer-events:none}
+  #photo .ph-r{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+  #photo .ph-l{display:none;position:absolute;bottom:10px;padding:3px 9px;border-radius:20px;background:#000a;color:#fff;font-size:11px;font-weight:700;pointer-events:none}
+  #photo.res .ph-l{display:block}
+  #photo .l1{left:10px} #photo .l2{right:10px}
+  #photo .ph-load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#05070a99;color:#fff;font-weight:700;pointer-events:none}
+  #photo .ph-load.on{display:flex}
+  #photo .ph-load i{width:34px;height:34px;border-radius:50%;border:3px solid #ffffff44;border-top-color:#ff8a1e;animation:phs 1s linear infinite}
+  @keyframes phs{to{transform:rotate(360deg)}}
+  #photo .ph-f{display:flex;align-items:center;gap:10px;padding:10px 14px}
+  #photo .ph-n{margin-right:auto;font-size:11.5px;color:#8a929c}
+  #photo .ph-f button{height:32px;padding:0 14px;border:1px solid #3a4252;border-radius:8px;background:transparent;color:#fff;font:700 12px system-ui;cursor:pointer}
+  #photo .ph-f button:hover:not(:disabled){background:#2a3040} #photo .ph-f button:disabled{opacity:.4;cursor:default}
+  #photo .ph-dl{border:0!important;background:linear-gradient(135deg,#ff8a1e,#ff6000)!important}
   /* start animation: fade from black, letterbox bars, title card */
   #intro{position:fixed;inset:0;z-index:60;pointer-events:none}
   #intro.gone{display:none}
@@ -222,7 +250,7 @@
     <polygon points="30,7 35.8,22.8 52.5,22.8 39,32.5 44.8,48.3 30,38.5 15.2,48.3 21,32.5 7.5,22.8 24.2,22.8" fill="#fff"/>
   </svg>
   <div><div class="nm">ЦСКА</div><div class="sb">Стадион „Българска армия" · Pick your seat</div></div>
-  <button id="night-btn" title="Day / night">☾ Night</button>
+  <button id="real-btn" hidden title="Make this view photorealistic with Higgsfield AI (uses credits)">✨ Realistic</button><button id="night-btn" title="Day / night">☾ Night</button>
 </div>
 
 <div id="leg"></div>

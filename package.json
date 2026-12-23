@@ -1,0 +1,9 @@
+{
+  "name": "ticketing-system-fe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D seat picker for Стадион „Българска армия“ with optional Higgsfield photoreal mode",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=18" }
+}

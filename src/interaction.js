@@ -651,6 +651,7 @@ export function initInteraction(o) {
   const idle = f => (...a) => (st.level === 'fly' ? null : f(...a));   // ignore buttons mid-flight
   return {
     update, back,
+    level: () => st.level,                                 // for the ✨ photoreal button
     replayIntro: () => (st.level === 'stadium' ? playIntro() : null),   // start animation again (debug / a replay button)
     upgrade: idle(() => st.level === 'seat' && !vip.offer && offerVip()),
     vipGo: idle(() => st.level === 'seat' && vip.offer && goVipRow()),
