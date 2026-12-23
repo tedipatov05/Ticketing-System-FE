@@ -19,7 +19,6 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **VIP skybox upgrade:** upgrade any seat to a leather armchair in one of 20 skyboxes on two hospitality floors, and mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
 - **Day / night mode:** the louvre facade glows ЦСКА red at night.
-- **✨ Photoreal mode (optional):** one click turns the current 3D view into a photograph with [Higgsfield](https://higgsfield.ai) AI, with a before/after slider. See [Photoreal mode](#photoreal-mode-higgsfield-ai).
 
 ## Screenshots
 
@@ -46,12 +45,10 @@ The app uses ES modules and an import map, so it has to be served over HTTP (ope
 ```bash
 git clone https://github.com/tedipatov05/Ticketing-System-FE.git
 cd Ticketing-System-FE
-npm start                        # needs Node 18+, no dependencies to install
+python3 -m http.server 8000      # or any static server: npx serve, etc.
 ```
 
-Then open <http://127.0.0.1:8000>.
-
-Any other static server (`python3 -m http.server`, `npx serve`) also runs the app, just without the ✨ photoreal button, which needs `npm start`.
+Then open <http://localhost:8000>.
 
 ### URL options
 
@@ -75,47 +72,10 @@ Keyboard: `Esc` or `Backspace` goes one step back. In the VIP row, `←` and `�
 
 An order is limited to **6 seats in one stand**.
 
-## Photoreal mode (Higgsfield AI)
-
-The 3D scene is real-time, so it can only look so real. The **✨ Realistic** button in the top bar sends a picture of your current 3D view to [Higgsfield](https://docs.higgsfield.ai) and shows an AI-made photograph of it next to the 3D render, with a before/after slider and a download button. It works at every step (overview, stand, block, seat, VIP).
-
-1. Create an API key in the [Higgsfield console](https://console.higgsfield.ai).
-2. Copy `.env.example` to `.env` (not into `.env.example`, which is committed) and fill in the two values. The console may show them as one `id:secret` string. The part before the colon is the ID, the part after it is the secret:
-   ```
-   HF_API_KEY_ID=...
-   HF_API_KEY_SECRET=...
-   ```
-3. Start the app with `npm start` and open <http://127.0.0.1:8000>. The terminal says whether photoreal mode is on.
-
-The ✨ button is always in the top bar. If it is dashed, clicking it tells you what is missing: either you are not running through `npm start` (an IDE preview or `python3 -m http.server` has no `/api`), or the key is not in `.env`.
-
-How it works: the browser never sees your key. The method follows the Omnya Lab stadium guide: the 3D frame is the **only** reference and the prompt says what is in it.
-1. The browser renders a **clean** frame (no orange picks, hovers or lit armchairs), centre-crops it to **16:9** and scales it to at most 1920 px wide.
-2. `server.mjs` uploads it to Higgsfield storage and starts an image edit, one prompt per view (overview from above, from outside, stand, block, seat, view from the seat, VIP row, skybox). Every prompt names what the frame shows, then says "same camera, same framing and same geometry, change only materials, light and realism, add nothing", and ends with "no people, no added text, no orange or highlighted seats".
-3. It polls until the picture is ready and streams it back, and the before and after share the same 16:9 frame, so the slider lines up exactly.
-
-**Which model:** set `HF_MODEL` in `.env`.
-
-| `HF_MODEL` | Model | Notes |
-| --- | --- | --- |
-| `qwen` (default) | Qwen Image 3 edit | takes a negative prompt too |
-| `muse` | Muse Image 2.0 edit | $0.01 per image according to the docs |
-
-The guide itself uses **Seedream 5.5** (about 3.5 credits a photo at 2K), but Higgsfield's public API docs don't list Seedream. If your console shows a Seedream endpoint, put its path in `.env` as `HF_MODEL_PATH=/path/from/console` (and `HF_MODEL_LABEL=Seedream 5.5`). A custom path gets the plain body `prompt`, `image_urls`, `resolution`, `aspect_ratio`, which most Higgsfield edit endpoints accept.
-
-Good to know:
-- **Each click costs Higgsfield credits.** At most two pictures are generated at once.
-- **Keep the server on your own machine.** It listens on `127.0.0.1` on purpose. Anyone who can reach the ✨ endpoint can spend your credits, so don't expose it publicly without adding authentication. `.env` is git-ignored and the server refuses to serve it.
-- **Day looks best.** The guide tried a night version with floodlights and threw it away, because the bright, saturated day sold better. Night mode still works, so judge it yourself.
-- The result is an AI interpretation. Fine details such as seat counts, lettering and signs can drift, so it's for atmosphere, not for accuracy.
-- The integration was written from Higgsfield's public docs and tested against a local stand-in for their API. Their model names and request fields may change, so check [docs.higgsfield.ai](https://docs.higgsfield.ai/docs/models/qwen-image-3/edit.md) if a request is rejected. The models are listed at the top of `server.mjs` (`MODELS`).
-
 ## Project structure
 
 ```
 index.html          page shell, styles, cart panel and order sheet markup
-server.mjs          local server: serves the app and proxies Higgsfield (keeps the API key off the browser)
-.env.example        template for the Higgsfield key (copy to .env)
 src/
   main.js           renderer, scene, day/night, render loop, wiring
   config.js         dimensions, stands, prices, colours, VIP floors (the one place to tweak)
@@ -129,7 +89,6 @@ src/
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
-  realistic.js      the ✨ photoreal button and before/after viewer
 docs/screenshots/   images used in this README
 ```
 
@@ -148,10 +107,10 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 ## Notes and limitations
 
-- **No ticketing backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. `server.mjs` only serves the files and proxies Higgsfield.
+- **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
 - **Unofficial model:** the stadium is modelled from public photos and press renders. It is an approximation, not an official plan.
 - **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). A machine with a real GPU is recommended.
 
 ## Tech
 
-JavaScript (ES modules) · [three.js](https://threejs.org/) r128 · plain HTML and CSS · no bundler · a dependency-free Node server for the optional [Higgsfield](https://higgsfield.ai) photoreal mode
+JavaScript (ES modules) · [three.js](https://threejs.org/) r128 · plain HTML and CSS · no bundler

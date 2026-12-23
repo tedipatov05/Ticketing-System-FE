@@ -651,12 +651,6 @@ export function initInteraction(o) {
   const idle = f => (...a) => (st.level === 'fly' ? null : f(...a));   // ignore buttons mid-flight
   return {
     update, back,
-    level: () => st.level,                                 // for the ✨ photoreal button
-    // run fn() on a clean render: no orange picks, hovers or lit armchairs (they must not reach the AI: "no orange seats")
-    clean: fn => {
-      const sc = st.chair, hc = hv.chair; paint([]); st.chair = hv.chair = -1; paintChairs();
-      try { return fn(); } finally { st.chair = sc; hv.chair = hc; repaint(); }
-    },
     replayIntro: () => (st.level === 'stadium' ? playIntro() : null),   // start animation again (debug / a replay button)
     upgrade: idle(() => st.level === 'seat' && !vip.offer && offerVip()),
     vipGo: idle(() => st.level === 'seat' && vip.offer && goVipRow()),
