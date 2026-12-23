@@ -80,7 +80,7 @@ An order is limited to **6 seats in one stand**.
 The 3D scene is real-time, so it can only look so real. The **✨ Realistic** button in the top bar sends a picture of your current view to [Higgsfield](https://docs.higgsfield.ai) and shows an AI-made photograph of it next to the 3D render, with a before/after slider and a download button. It works at every step (overview, stand, block, seat, VIP).
 
 1. Create an API key in the [Higgsfield console](https://console.higgsfield.ai).
-2. Copy `.env.example` to `.env` and fill in the two values:
+2. Copy `.env.example` to `.env` (not into `.env.example`, which is committed) and fill in the two values. The console may show them as one `id:secret` string. The part before the colon is the ID, the part after it is the secret:
    ```
    HF_API_KEY_ID=...
    HF_API_KEY_SECRET=...

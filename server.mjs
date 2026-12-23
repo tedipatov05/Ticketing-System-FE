@@ -62,7 +62,13 @@ async function hf(pathname, init = {}) {
   const r = await fetch(pathname.startsWith('http') ? pathname : BASE + pathname, { ...init, headers: { Authorization: KEY, ...init.headers } });
   const text = await r.text();
   let body; try { body = JSON.parse(text); } catch { body = { raw: text.slice(0, 300) }; }
-  if (!r.ok) throw Object.assign(new Error(body.detail || body.message || body.error || `Higgsfield answered ${r.status}`), { status: r.status });
+  if (!r.ok) {
+    const why = String(body.detail || body.message || body.error || '');
+    const nice = /not_enough_credits/i.test(why) ? 'Your Higgsfield account has no credits left for the API: add credits in the Higgsfield console'
+      : r.status === 401 ? 'Higgsfield rejected the API key: check HF_API_KEY_ID and HF_API_KEY_SECRET in .env (the ID is the UUID, the secret the 64-character part)'
+      : why || `Higgsfield answered ${r.status}`;
+    throw Object.assign(new Error(nice), { status: r.status === 401 || r.status === 403 ? 402 : r.status });
+  }
   return body;
 }
 async function startJob({ image, level, night, width, height }) {
