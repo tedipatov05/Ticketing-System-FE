@@ -1,0 +1,17 @@
+# Reference documents (large, not part of the app)
+*.pdf
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+
+# Env, logs, build output
+.env
+.env.*
+*.log
+dist/

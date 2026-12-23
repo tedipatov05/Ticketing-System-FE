@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ЦСКА София · Стадион „Българска армия" · Pick Your Seat</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0c0f14;color:#eef1f4;
+    font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  #c{display:block;width:100%;height:100%;touch-action:none;cursor:default}
+
+  /* top bar */
+  #bar{position:fixed;top:0;left:0;right:0;height:52px;z-index:20;display:flex;align-items:center;gap:11px;
+    padding:0 16px;background:linear-gradient(135deg,#8c0f1b,#c3121f);box-shadow:0 2px 20px #0009}
+  #bar svg{width:34px;height:34px;flex-shrink:0}
+  #bar .nm{font-size:20px;font-weight:900;letter-spacing:4px;font-family:"Arial Black",system-ui,sans-serif}
+  #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
+  #night-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
+  #night-btn:hover{background:#00000055}
+
+  /* legend */
+  #leg{position:fixed;top:62px;left:14px;display:flex;gap:9px;flex-wrap:wrap;z-index:20;
+    background:#141821cc;border:1px solid #2a2f38;border-radius:9px;padding:6px 10px;font-size:11.5px;backdrop-filter:blur(6px)}
+  #leg span{display:flex;align-items:center;gap:5px;color:#cfd4da}
+  #leg i{width:11px;height:11px;border-radius:2px;flex-shrink:0;display:inline-block}
+
+  /* bottom hud: breadcrumb of the choice + hint + back */
+  #hud{position:fixed;left:14px;right:14px;top:62px;margin:0 auto;max-width:720px;z-index:27;
+    background:#141821dd;border:1px solid #2a2f38;border-radius:12px;padding:9px 12px;
+    display:flex;align-items:center;gap:10px;box-shadow:0 10px 36px #0007;backdrop-filter:blur(8px);color:#aeb4bc}
+  #crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+  #crumbs a{color:#9fb0c8;cursor:pointer;text-decoration:none}
+  #crumbs a:hover{color:#fff;text-decoration:underline}
+  #crumbs em{color:#555c68;font-style:normal}
+  #crumbs b{color:#fff}
+  #hint{margin-left:auto;font-size:12px;color:#8a929c;white-space:nowrap}
+  #back-btn{display:none;flex-shrink:0;height:30px;padding:0 12px;border:1px solid #3a4252;border-radius:8px;
+    background:transparent;color:#cfd4da;font:600 12px/1 system-ui;cursor:pointer;white-space:nowrap}
+  #back-btn:hover{background:#2a3040;color:#fff}
+  #back-btn.vis{display:block}
+  #hud .hb{display:none;flex-shrink:0;height:30px;padding:0 11px;border:1px solid #3a4252;border-radius:8px;
+    background:transparent;color:#cfd4da;font:700 12px/1 system-ui;cursor:pointer;white-space:nowrap}
+  #hud .hb:hover{background:#2a3040;color:#fff}
+  #hud .hb.vis{display:block}
+  #hud .hb.vip{border:0;color:#211d1a;background:linear-gradient(135deg,#f3d9a4,#c9a46a)}
+  #hud .hb.vip:hover{filter:brightness(1.08);background:linear-gradient(135deg,#f3d9a4,#c9a46a);color:#211d1a}
+  #leg{top:auto;bottom:14px;right:14px;left:auto}
+
+  /* small ticket that follows the mouse (guide Ch.08) */
+  #tip{position:fixed;left:0;top:0;z-index:30;pointer-events:none;display:flex;align-items:stretch;
+    background:#f5f4f1f0;color:#17202a;border-radius:12px;box-shadow:0 10px 30px #0006;backdrop-filter:blur(6px);
+    opacity:0;transition:opacity .15s;min-width:170px}
+  #tip.on{opacity:1}
+  #tip .tt-m{padding:9px 12px}
+  #tip .tt-k{font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;color:#7c848e;font-weight:700}
+  #tip .tt-t{font-size:20px;font-weight:900;line-height:1.15;white-space:nowrap}
+  #tip .tt-a{font-size:11.5px;font-weight:700;margin-top:2px}
+  #tip .tt-a::before{content:"● "}
+  #tip .tt-a.ok{color:#1f8c3a} #tip .tt-a.few{color:#d07a00} #tip .tt-a.no{color:#8a8f96}
+  #tip .tt-p{border-left:2px dashed #d8d3ca;padding:9px 12px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+  #tip .tt-p span{font-size:9.5px;color:#7c848e;font-weight:700;letter-spacing:1px;white-space:nowrap}
+  #tip .tt-p b{font-size:20px;color:#ff6a00;font-weight:900}
+
+  #toast{position:fixed;left:50%;top:118px;transform:translate(-50%,-8px);z-index:40;background:#1d222b;color:#fff;
+    border:1px solid #3a4252;padding:8px 14px;border-radius:9px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* ticket — slides up, flips over to the skybox (guide Ch.07) */
+  /* centred over the blurred stadium like in the guide; "docked" = tucked at the bottom
+     while you pick an armchair or the camera is moving */
+  .ticket{position:fixed;left:50%;top:50%;z-index:25;width:min(600px,calc(100vw - 28px));height:200px;perspective:1400px;
+    opacity:0;transform:translate(-50%,-44%) scale(.94);transform-origin:50% 100%;
+    transition:opacity .35s,top .5s cubic-bezier(.3,.8,.3,1),transform .5s cubic-bezier(.2,.9,.3,1.1)}
+  .ticket.in{opacity:1;transform:translate(-50%,-50%)}
+  .ticket.in.docked{top:calc(100% - 12px);transform:translate(-50%,-100%) scale(.78)}
+  #veil{position:fixed;inset:0;z-index:24;background:#080a0e55;backdrop-filter:blur(7px) saturate(.9);-webkit-backdrop-filter:blur(7px);
+    opacity:0;pointer-events:none;transition:opacity .4s}
+  #veil.on{opacity:1;pointer-events:auto}
+  .tk-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.4,.1,.2,1)}
+  .ticket.flipped .tk-in{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;display:flex;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:#f8f7f4;color:#17202a;box-shadow:0 20px 60px #000a,0 2px 8px #0005}
+  .face.backf{transform:rotateY(180deg);background:#211d1a;color:#efe6da}
+  .ticket .x{position:absolute;top:8px;right:10px;width:26px;height:26px;border:0;border-radius:50%;
+    background:#0003;color:#fff;font-size:16px;cursor:pointer;line-height:26px;text-align:center;z-index:2;font-weight:bold}
+  .ticket .view{position:relative;flex:0 0 40%;overflow:hidden;cursor:pointer;background:linear-gradient(160deg,#3a6ea8,#6fa870 60%,#2a6632)}
+  .ticket .vipv{cursor:default;background:linear-gradient(160deg,#2a1c14,#6a4a28 60%,#8c0f1b)}
+  .ticket .view img{width:100%;height:100%;object-fit:cover;display:block}
+  .ticket .tag{position:absolute;top:8px;left:8px;background:#ffffffdd;color:#17202a;font-size:10px;
+    font-weight:800;padding:3px 8px;border-radius:20px;display:flex;align-items:center;gap:5px;letter-spacing:.5px}
+  .ticket .tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#ff7a1a;flex-shrink:0}
+  .ticket .eye{position:absolute;bottom:8px;left:8px;background:#000a;color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:20px;opacity:0;transition:.2s}
+  .ticket .view:hover .eye{opacity:1}
+  .ticket .body{flex:1;padding:13px 14px 11px;display:flex;flex-direction:column;min-width:0}
+  .ticket .meta{font-size:9.5px;letter-spacing:1.4px;color:#8a929c;text-transform:uppercase;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ticket .backf .meta{color:#c9a46a}
+  .ticket .block{font-size:22px;font-weight:900;margin-bottom:6px;white-space:nowrap}
+  .ticket .rsg{display:flex;gap:16px;margin-bottom:6px}
+  .ticket .rsg>div{display:flex;flex-direction:column}
+  .ticket .rsg span{font-size:8.5px;letter-spacing:1px;color:#8a929c;font-weight:700}
+  .ticket .rsg b{font-size:22px;font-weight:900;line-height:1}
+  .ticket .avail{font-size:11px;font-weight:700;margin-bottom:auto;color:#1f8c3a}
+  .ticket .avail.few{color:#d07a00} .ticket .avail.no{color:#c0392b}
+  .ticket .backf .avail{color:#d8b27a}
+  .ticket .acts{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+  .ticket .up,.ticket .go{height:34px;border:0;border-radius:8px;cursor:pointer;padding:0 12px;
+    font:700 12px/1 system-ui;color:#fff;background:linear-gradient(135deg,#ff8a1e,#ff6000);box-shadow:0 2px 10px #ff600044;white-space:nowrap}
+  .ticket .go{background:#efe6da;color:#211d1a;box-shadow:none}
+  .ticket .go:disabled{opacity:.45;cursor:default}
+  .ticket .up:hover,.ticket .go:not(:disabled):hover{filter:brightness(1.08)}
+  .ticket .keep,.ticket .keep2{border:0;background:none;font:600 11.5px system-ui;color:#8a929c;cursor:pointer;white-space:nowrap}
+  .ticket .keep:hover{color:#17202a} .ticket .keep2:hover{color:#fff}
+  .ticket .booked{display:none;font-size:13px;font-weight:800;color:#1f8c3a}
+  .ticket.done .front .acts{display:none} .ticket.done .front .booked{display:block}
+  .ticket.vdone .backf .acts{display:none} .ticket.vdone .backf .booked{display:block;color:#d8b27a}
+  .ticket .stub{flex:0 0 78px;border-left:2px dashed #ddd8d0;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+  .ticket .backf .stub{border-left-color:#4a423a}
+  .ticket .stub>span{font-size:9px;color:#9a9fa8;letter-spacing:1px;text-transform:uppercase}
+  .ticket .bc{display:flex;gap:1px;align-items:flex-end;height:54px;width:100%}
+  .ticket .bc i{flex:1;height:100%;background:currentColor;min-width:1px}
+  .ticket .stub .pr{font-size:18px;font-weight:900;color:#ff6000}
+
+  /* VIP ticket booked straight from the skybox row: one face, never turned
+     (must come after .ticket.flipped, same specificity otherwise wins and hides the card) */
+  .ticket.viponly .tk-in,.ticket.viponly.flipped .tk-in,.ticket.viponly .face.backf{transform:none}
+  .ticket .vipv{cursor:pointer}
+  .ticket .vipv:hover .tag{background:#fff}
+
+  [hidden]{display:none!important}
+  @media(max-width:560px){
+    .ticket{width:calc(100vw - 12px);height:176px}
+    .ticket .view{flex-basis:32%} .ticket .stub{flex-basis:60px}
+    #hint,#leg{display:none}
+    #cart{width:calc(100vw - 28px);max-height:44vh;top:auto;bottom:14px}
+  }
+
+  /* cart: the seats of this order (several tickets) */
+  #cart{position:fixed;top:124px;right:14px;z-index:21;width:288px;max-height:calc(100vh - 210px);display:flex;flex-direction:column;
+    background:#141821e6;border:1px solid #2a2f38;border-radius:12px;box-shadow:0 10px 36px #0007;backdrop-filter:blur(8px);color:#cfd4da;
+    opacity:0;transform:translateX(14px);pointer-events:none;transition:opacity .25s,transform .25s}
+  #cart.on{opacity:1;transform:none;pointer-events:auto}
+  #cart .ch{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;font-size:13px}
+  #cart .ch b{color:#fff;font-size:14px} #cart .ch .n{color:#ff8a3a;font-weight:800;font-size:12px}
+  #cart .ch button{margin-left:auto;border:0;background:none;color:#8a929c;font:600 11.5px system-ui;cursor:pointer}
+  #cart .ch button:hover{color:#fff}
+  #cart .cl-list{overflow:auto;padding:0 8px;min-height:0}
+  #cart .empty{padding:6px 6px 12px;font-size:12px;line-height:1.45;color:#8a929c}
+  #cart .ci{display:flex;align-items:center;gap:8px;padding:7px 8px;margin-bottom:4px;border-radius:8px;background:#ffffff0d;cursor:pointer;border:1px solid transparent}
+  #cart .ci:hover{background:#ffffff1a;border-color:#ff7a1a66}
+  #cart .ci .dot{width:9px;height:9px;border-radius:50%;background:#ff7a1a;flex-shrink:0}
+  #cart .ci.vip .dot{background:#e8c27a;box-shadow:0 0 0 2px #e8c27a55}
+  #cart .ci-m{flex:1;min-width:0}
+  #cart .ci-t{font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cart .ci-s{font-size:10.5px;color:#8a929c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cart .ci.vip .ci-s{color:#e8c27a}
+  #cart .ci>b{font-size:13px;color:#ffb27a;white-space:nowrap}
+  #cart .ci .rm{width:22px;height:22px;flex-shrink:0;border:0;border-radius:50%;background:#ffffff14;color:#cfd4da;font-size:14px;line-height:22px;cursor:pointer}
+  #cart .ci .rm:hover{background:#c3121f;color:#fff}
+  #cart .tg{display:flex;align-items:center;gap:6px;margin:4px 12px 2px;padding:8px 0 4px;border-top:1px solid #2a2f38;font-size:11.5px;color:#aeb4bc}
+  #cart .tg .st{width:22px;height:22px;border:1px solid #3a4252;border-radius:6px;background:transparent;color:#cfd4da;font:700 14px/1 system-ui;cursor:pointer}
+  #cart .tg .st:hover{background:#2a3040;color:#fff}
+  #cart .tg .tn{min-width:12px;text-align:center;color:#fff;font-weight:800}
+  #cart .tg .fd{margin-left:auto;height:26px;padding:0 10px;border:1px solid #ff7a1a88;border-radius:7px;background:#ff7a1a22;color:#ffb27a;font:700 11.5px system-ui;cursor:pointer}
+  #cart .tg .fd:hover{background:#ff7a1a55;color:#fff}
+  #cart .ct{display:flex;justify-content:space-between;align-items:baseline;padding:8px 14px 2px;font-size:12px;color:#8a929c;border-top:1px solid #2a2f38;margin-top:4px}
+  #cart .ct b{font-size:20px;color:#fff} #cart .ct b i{font-style:normal;font-size:11px;color:#8a929c;margin-right:4px}
+  #cart .bk{margin:8px 12px 12px;height:38px;border:0;border-radius:9px;background:linear-gradient(135deg,#ff8a1e,#ff6000);color:#fff;font:800 13px system-ui;cursor:pointer;box-shadow:0 2px 12px #ff600055}
+  #cart .bk:hover{filter:brightness(1.08)} #cart .bk:disabled{opacity:.4;cursor:default;filter:none}
+  body.intro #cart{opacity:0;pointer-events:none}
+
+  /* order: all tickets together, confirm once */
+  #order{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:#080a0ecc;backdrop-filter:blur(8px);
+    opacity:0;pointer-events:none;transition:opacity .3s}
+  #order.on{opacity:1;pointer-events:auto}
+  #order .od{width:min(880px,calc(100vw - 28px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:#f8f7f4;color:#17202a;border-radius:16px;box-shadow:0 24px 70px #000b;overflow:hidden}
+  #order .oh{display:flex;align-items:baseline;gap:10px;padding:16px 20px 10px}
+  #order .oh b{font-size:20px;font-weight:900} #order .oh span{color:#8a929c;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:700}
+  #order .ol{display:flex;gap:12px;overflow-x:auto;padding:6px 20px 16px}
+  #order .oc{flex:0 0 200px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px #0002;display:flex;flex-direction:column}
+  #order .oc .im{height:112px;background:linear-gradient(160deg,#3a6ea8,#6fa870 60%,#2a6632)} #order .oc img{width:100%;height:100%;object-fit:cover;display:block}
+  #order .oc .tx{padding:9px 11px 10px;display:flex;flex-direction:column;gap:1px}
+  #order .oc .k{font-size:9.5px;letter-spacing:1.2px;color:#8a929c;text-transform:uppercase;font-weight:700}
+  #order .oc .t{font-size:16px;font-weight:900} #order .oc .s{font-size:12px;color:#4a525c}
+  #order .oc .v{font-size:11px;font-weight:700;color:#9a7430} #order .oc .p{margin-top:4px;font-size:16px;font-weight:900;color:#ff6000}
+  #order .of{display:flex;align-items:center;gap:12px;padding:12px 20px 16px;border-top:2px dashed #ddd8d0}
+  #order .of .tot{margin-right:auto;font-size:12px;color:#8a929c;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+  #order .of .tot b{display:block;font-size:26px;color:#17202a;letter-spacing:0}
+  #order .of button{height:40px;padding:0 18px;border:0;border-radius:10px;font:800 13px system-ui;cursor:pointer}
+  #order .of .bb{background:transparent;color:#6a727c} #order .of .bb:hover{color:#17202a}
+  #order .of .ok{background:linear-gradient(135deg,#ff8a1e,#ff6000);color:#fff;box-shadow:0 2px 12px #ff600055} #order .of .ok:hover{filter:brightness(1.08)}
+  #order .dn{display:none;padding:34px 20px;text-align:center;font-size:22px;font-weight:900;color:#1f8c3a}
+  #order.done .oh,#order.done .ol,#order.done .of{display:none} #order.done .dn{display:block}
+  /* start animation: fade from black, letterbox bars, title card */
+  #intro{position:fixed;inset:0;z-index:60;pointer-events:none}
+  #intro.gone{display:none}
+  #intro::before{content:"";position:absolute;inset:0;background:#07080a;opacity:var(--blk)}
+  #intro .lb{position:absolute;left:0;right:0;height:9vh;background:#07080a;transition:transform 1.1s cubic-bezier(.6,0,.2,1)}
+  #intro .lb.t{top:0;transform:translateY(-100%)} #intro .lb.b{bottom:0;transform:translateY(100%)}
+  #intro.bars .lb{transform:none}
+  #intro .ttl{position:absolute;left:6vw;bottom:calc(9vh + 5vh);color:#fff;opacity:0;transform:translateY(14px);
+    transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.2,1);text-shadow:0 2px 24px rgba(0,0,0,.55)}
+  #intro.title .ttl{opacity:1;transform:none}
+  #intro .ttl .k{font:900 clamp(44px,8vw,96px)/0.95 "Arial Black",system-ui,sans-serif;letter-spacing:.06em}
+  #intro .ttl .k::after{content:"";display:block;width:64px;height:5px;margin:14px 0 12px;background:#d0142e}
+  #intro .ttl .s{font:700 clamp(17px,2.2vw,26px)/1.2 system-ui,sans-serif;letter-spacing:.04em}
+  #intro .ttl .m{margin-top:6px;font:500 clamp(12px,1.3vw,15px) system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.75}
+  #intro .skip{position:absolute;right:4vw;bottom:calc(9vh + 2vh);color:#fff;font:500 12px system-ui,sans-serif;letter-spacing:.12em;
+    text-transform:uppercase;opacity:0;transition:opacity .8s}
+  #intro.bars .skip{opacity:.55}
+  body.intro #hud,body.intro #leg,body.intro #tip,body.intro #toast{opacity:0;pointer-events:none}
+  #hud,#leg{transition:opacity .9s ease}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="bar">
+  <svg viewBox="0 0 60 60" fill="none">
+    <circle cx="30" cy="30" r="29" fill="#fff"/>
+    <circle cx="30" cy="30" r="25" fill="#c3121f"/>
+    <polygon points="30,7 35.8,22.8 52.5,22.8 39,32.5 44.8,48.3 30,38.5 15.2,48.3 21,32.5 7.5,22.8 24.2,22.8" fill="#fff"/>
+  </svg>
+  <div><div class="nm">ЦСКА</div><div class="sb">Стадион „Българска армия" · Pick your seat</div></div>
+  <button id="night-btn" title="Day / night">☾ Night</button>
+</div>
+
+<div id="leg"></div>
+<div id="hud"><button id="back-btn">← Back</button><div id="crumbs"></div><span id="hint"></span><button id="nav-prev" class="hb" title="Previous skybox">◀</button><button id="nav-next" class="hb" title="Next skybox">▶</button><button id="vip-btn" class="hb vip">★ VIP Skyboxes</button></div>
+<div id="intro" style="--blk:1"><i class="lb t"></i><i class="lb b"></i>
+  <div class="ttl"><div class="k">ЦСКА</div><div class="s">Стадион „Българска армия"</div><div class="m">Борисова градина · София</div></div>
+  <div class="skip">Click or press any key to skip</div></div>
+<div id="cart"></div>
+<div id="order"></div>
+<div id="tip"></div>
+<div id="toast"></div>
+<div id="veil"></div>
+<div id="ticket" class="ticket" hidden></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

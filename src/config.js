@@ -1,0 +1,234 @@
+// ─── CONFIG ─────────────────────────────────────────────────────────────────
+// The new Стадион „Българска армия" (ЦСКА София, Borisova Gradina, opened 2026, IPA
+// Architects): a football-only, single-tier bowl surrounding the pitch, a continuous
+// roof over every seat, 18,540 capacity in sectors А, Б, В, Г, 20 executive skyboxes,
+// two corner video boards and a ~400 m LED ribbon. Public sources give no plans, so the
+// sector orientation and facade are assumptions (see STANDS). Built with the method of
+// the Omnya "Full Stadium Blueprint" (tier() recipe, one InstancedMesh, guide cameras).
+// Pure data — no three.js import, so layout maths can be tested in Node.
+
+// Pitch (FIFA standard ~105×68 m) and the inner oval the bowl wraps around.
+export const PL = 105, PW = 68;            // pitch length / width (m)
+// A compact English-style box: stands close to the touchlines, closed rounded corners.
+// Tight, nearly square corners like the real bowl (photos): a 3.5 m inner radius.
+export const BHL = 62, BHW = 41.5, BCR = 3.5; // inner half-length / half-width / corner radius (m)
+
+// Seat spacing along a row (50 cm, per guide "t += 0.5 / sc").
+export const SEAT_P = 0.5;
+// Radial stair aisle half-width (guide: nearAisle(t, 0.62 / sc)) → ~1.24 m aisle.
+export const AISLE_HW = 0.75;
+// Wider stair aisle on the border between two stands (sectors) so the sectors read apart.
+export const SECTOR_HW = 1.3;
+// Target block width along the row (m); stands are cut into blocks of about this size.
+export const BLOCK_W = 13;
+
+// ─── TIERS ────────────────────────────────────────────────────────────────────
+// tier(n, d0, y0, T, r0, r1): n rows; horizontal depth grows by tread T each row;
+// height rises r0→r1 per row, steeper as it climbs (pow 1.2). Verbatim from Ch.01.
+export function tier(n, d0, y0, T, r0, r1) {
+  const rows = [];
+  let d = d0, y = y0;
+  for (let i = 0; i < n; i++) {
+    rows.push({ d, y, T });
+    d += T;
+    y += r0 + (r1 - r0) * Math.pow(n === 1 ? 0 : i / (n - 1), 1.2);
+  }
+  return { rows, d0, y0, dEnd: d, yEnd: rows[n - 1].y };
+}
+
+// ONE tier all the way round (the new stadium has a "single-tier seating bowl").
+export const T1 = tier(29, 0.6, 1.3, 0.80, 0.36, 0.58);   // 29 rows → ≈18.2k with every entrance, press desk and terrace cut out (real: 18,540)
+export const TIERS = [T1];
+export const TIER_NAME = ['Single tier'];
+
+// ─── SECTOR А, THE MAIN STAND (its own cross-section, from the Nov 2026 photos) ────
+// Lower seating of A_ROWS rows → walkway → then TWO hospitality floors stacked, each:
+// a light slab edge with a solid balustrade, one outdoor row of padded armchairs, and a
+// continuous glazed lounge behind (no walls between the boxes — lit vertical strips and
+// TVs only). The second slab carries the LED ribbon. Then the roof's front slab.
+// The 20 executive skyboxes are 10 per floor along the lounges.
+export const A_SEG = 6, A_ROWS = 14;
+// photos: the entrances open ON the stair aisles (white walls, steps running down from them) —
+// `at` lists AISLE indices k (the aisle at k / blocks along the stand): a quarter, the centre, three quarters
+// Staircases and entrances, read strip by strip off the full-res match photos (perspective-corrected):
+// a staircase on EVERY block border; an entrance only on every other one, at a given height —
+//   H = top of the seating (just under the walkway), M = mid-height, L = near the front.
+// Main stand А (8 blocks), from the Б-end corner: stairs at 1/8 … 7/8; entrances H at 1/8, M at 3/8,
+// L at 5/8 (red-lined, near the halfway line), H at 7/8; stairs only at 2/8, 4/8, 6/8.
+export const A_LAYOUT = { crossRow: -1, vom: { hw: 1.3, stairs: { side: [1, 2, 3, 4, 5, 6, 7] },
+  ent: { side: [[1, 'H'], [3, 'M'], [5, 'L'], [7, 'H']] } } };
+const A_LAST = T1.rows[A_ROWS - 1];
+export const BAL_F = A_LAST.d + A_LAST.T + 1.2;   // front edge of the first slab
+export const LOUNGE_H = 3.0, LOUNGE_D = 5.0, SLAB = 0.7, OUT_ROW = 2.2, STEP_BACK = 1.0;
+// one entry per floor: slab edge d, floor y, glass line d, ceiling y, back wall d
+// floor n above the lower seating (0, 1, 2), each stepped back a little
+const hospLevel = (n, k) => {
+  const front = BAL_F + n * STEP_BACK, floor = A_LAST.y + 1.1 + n * (LOUNGE_H + SLAB);
+  return { k, n, front, floor, glass: front + OUT_ROW, ceil: floor + LOUNGE_H, back: front + OUT_ROW + LOUNGE_D };
+};
+// Floor 1 (user, 2026-12-13): the public bar + catering lounge — every sector-А ticket holder can walk
+// in for drinks and food — with a standing terrace at the slab edge. The skyboxes are ONE FLOOR HIGHER:
+// floors 2 and 3 (the frontal photo shows three glazed bands above the lower seating).
+export const CATER = hospLevel(0, -1);
+export const VIP_LEVELS = [0, 1].map(k => hospLevel(k + 1, k));
+export const SKY_COUNT = 20, SKY_PER_LEVEL = 10;  // 20 executive skyboxes, 10 per floor
+export const SKY_SEG = A_SEG;
+export const BAL_Y = CATER.floor;                 // kept for the raking end wall (lowest hospitality floor)
+
+// No horizontal cross-aisle (removed): entrances open straight onto the stair aisles.
+export const TIER_LAYOUT = [
+  { crossRow: -1, vom: { hw: 1.3,
+    stairs: { side: [1, 2, 3, 4, 5, 6, 7], end: [1, 3, 5], corner: [1] },
+    // В: white-walled entrances in the lower / middle rows (keeps the ЦСКА letters, rows 15+, whole)
+    ent: { side: [[1, 'M'], [3, 'L'], [5, 'M'], [7, 'L']], end: [[1, 'H'], [3, 'L'], [5, 'H']], corner: [[1, 'H']] } } },
+];
+export const layoutFor = seg => seg === A_SEG ? A_LAYOUT : TIER_LAYOUT[0];
+
+export const N_BACK = T1.dEnd + 1.2;                         // concourse wall behind the last row
+export const BOWL_TOP = Math.max(T1.yEnd + 3.0, VIP_LEVELS[1].ceil + 1.2);   // top of the stands (both profiles)
+export const BOWL_DEPTH = Math.max(VIP_LEVELS[1].back, N_BACK) + 1.5;        // back of the bowl
+
+// Continuous roof over every seat: from just outside the facade to in front of row 1.
+export const ROOF_DO = BOWL_DEPTH + 4.5, ROOF_DI = -1;        // outer / inner edge depth
+export const ROOF_YO = BOWL_TOP + 3.2, ROOF_YI = BOWL_TOP + 6;  // outer / inner edge height
+
+// ─── STANDS / SECTORS ───────────────────────────────────────────────────────────
+// 8 stands = the 8 perimeter segments (4 straights, 4 corners), grouped into the four
+// sectors. Each sector is a straight plus the corner after it, blocks numbered on, so
+// the away corner of Б comes out as Б6–Б7 like the real away sections.
+// From the November 2026 photos (Wikimedia Commons): sector Г is the ultras end behind
+// a goal, with the main stand (skybox glass band at the back) on its left; the big LED
+// screen is outside Г. Sector В is taken as the long side opposite the main stand.
+//   seg 0: +x end, 1: (+x,+z) corner, 2: +z side, 3: (−x,+z) corner,
+//   4: −x end, 5: (−x,−z) corner, 6: −z side, 7: (+x,−z) corner.
+// The two corners beside the main stand have NO seats (photos): they are open vehicle
+// access corners for team buses and ambulances. The away fans are Б6–Б7, the two blocks
+// of the Б end nearest the main stand, behind glass segregation fences.
+// SECTIONS (blocks) — sized from the official capacities (≈ 700–900 seats a section; Б has at least
+// Б1–Б7 since the away fans are "Б6 and Б7"): А 4, В 6, Г 7, Б 7. Each section has ONE entrance with
+// its staircase through the middle; plain staircases separate the sections (this reproduces the main
+// stand photo exactly: entrances at 1/8 3/8 5/8 7/8, plain stairs at 2/8 4/8 6/8).
+// ent = height of each section's entrance: H top (under the walkway), M mid-height, L near the front.
+export const STANDS = [
+  // Г (photo from over the pitch, Dec 2026): NOT one stair per block — only four staircases across
+  // the straight (≈ 17 / 37.5 / 62.5 / 83 %) plus one hard against the white end wall by the vehicle
+  // corner; an entrance with a red sign box on every one, low in the stand (rows 8–11, ~7 rows below); open back.
+  // entAt overrides the one-entrance-per-block default: [fraction along the stand, height]; no plain stairs.
+  { seg: 0, id: 'G',  sector: 'Г', label: 'Sector Г',     sub: 'Ultras end · safe standing', kind: 'end', gate: 'Г1', home: true, ent: ['G', 'G', 'G', 'G', 'G', 'G'],
+    entAt: [[0.016, 'G'], [0.17, 'G'], [0.375, 'G'], [0.625, 'G'], [0.83, 'G']], openBack: true },
+  // the Г | В corner (photo, Dec 2026): no seats in the front 5 rows — a concrete terrace with a curved
+  // white front wall, a walkway with a steel rail and a white block with a door; the big entrance in the
+  // middle with a short stair down to the walkway; full-height stairs ~4 m either side of it; the corner
+  // is two blocks split at the entrance. Under the nearest Г and В entrances the lower rows are wide bare steps.
+  { seg: 1, id: 'G2', sector: 'Г', label: 'Sector Г',     sub: 'Ultras corner',       kind: 'corner', gate: 'Г2', ent: ['G', 'G'],
+    entAt: [[0.5, 'G']], plainAt: [0.31, 0.69], bounds: [0, 0.5, 1], frontPlatform: 5, doorF: 0.36, openBack: true },
+  // В (photo from over the pitch, Dec 2026): a staircase only every ~23 m, each with an entrance on it
+  // (rows 8–11, red sign box) — 0.1 … 0.9 of the stand, the middle one on the halfway line; no plain
+  // stairs between; the ЦСКА letters fill the four bays between them; open back like Г
+  { seg: 2, id: 'V',  sector: 'В', label: 'Sector В',     sub: 'Long side',           kind: 'side',   gate: 'В1', ent: ['G', 'G', 'G', 'G', 'G'],
+    entAt: [[0.1, 'G'], [0.3, 'G'], [0.5, 'G'], [0.7, 'G'], [0.9, 'G']], openBack: true },
+  // the В | Б corner: built the same way as the Г | В one (user), mirrored — front terrace, central entrance,
+  // stairs either side, two blocks, the door block towards Б; wide bare flights under В 0.9 and Б 1/7
+  { seg: 3, id: 'V2', sector: 'В', label: 'Sector В',     sub: 'Corner',              kind: 'corner', gate: 'В2', ent: ['G', 'G'],
+    entAt: [[0.5, 'G']], plainAt: [0.31, 0.69], bounds: [0, 0.5, 1], frontPlatform: 5, doorF: 0.64, openBack: true },
+  // Б (aerial photo, Dec 2026, re-read): 7 blocks, a staircase on every block border; THREE entrances
+  // (red sign boxes, same height) — 1/7 and 3/7 for the home fans, 6/7 between Б6 and Б7 for the away
+  // fans; the glass fence runs on the plain stair at 5/7 (home | away). The А-side end has the same
+  // design as Г's (white block, upper rows wrapping into the corner over a raking wall); open back.
+  // Away = Б6–Б7, RED seats like the rest (photo).
+  { seg: 4, id: 'B',  sector: 'Б', label: 'Sector Б',     sub: 'Home end',            kind: 'end',    gate: 'Б1', away: [5, 6], ent: ['G', 'G', 'G', 'G', 'G', 'G', 'G'],
+    // no aisle between Б2|Б3 and Б4|Б5 (photo): those are block borders only, the seats run straight across
+    // away corner photo (Dec 2026): the away part has TWO entrances — one at the usual height a little in
+    // from the divider fence (0.80), one HIGHER (rows 13–16) near the corner end (0.94), its stair running
+    // down to the white block; blocks stay Б1–Б7 (bounds), the away fans Б6–Б7
+    entAt: [[1 / 7, 'G'], [3 / 7, 'G'], [0.80, 'G'], [0.94, 'U', { minRow: 7 }]], plainAt: [5 / 7],
+    bounds: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1], openBack: true },
+  { seg: 5, id: 'X1', sector: '',  label: 'Vehicle access', sub: 'Buses · ambulances', kind: 'corner', open: true },
+  // А (frontal photo, Dec 2026), from the Б end: staircases at 0.117 · 0.234 · 0.292 · 0.425 · 0.572 ·
+  // 0.766 · 0.874 of the stand; spectator entrances only at 0.117, 0.292 and 0.874, all at the TOP of the
+  // lower seating (red sign boxes), their stairs running down to the front; the red-framed opening on the
+  // halfway line is the PLAYERS' TUNNEL ('T': bottom rows, no stair), not a spectator entrance
+  { seg: 6, id: 'A',  sector: 'А', label: 'Sector А',     sub: 'Main stand · VIP',    kind: 'side',   gate: 'А1', ent: ['H', 'H', 'H', 'H', 'H', 'H', 'H', 'H'],
+    // close-up photo (Dec 2026) refines it: stairs 0.109 · 0.224 · 0.286 · 0.421 · 0.582 · 0.785 · 0.902,
+    // entrances 0.109 / 0.286 / 0.902. PRESS TRIBUNE: a zone, not whole blocks — f 0.229…0.376 (across the
+    // 0.286 entrance), rows 5–14 only: a long red desk on rows 5, 7, 9, 11, 13 with the press seats tucked
+    // under it on the row behind; the four front rows and the strip up to the 0.421 stair are ordinary seats
+    entAt: [[0.109, 'H'], [0.286, 'H'], [0.902, 'H'], [0.5, 'T']], plainAt: [0.224, 0.421, 0.582, 0.785],
+    press: { f0: 0.229, f1: 0.376, fromRow: 4 } },
+  { seg: 7, id: 'X2', sector: '',  label: 'Vehicle access', sub: 'Buses · ambulances', kind: 'corner', open: true },
+];
+// The end of Г beside the open vehicle corner (photo, Dec 2026): the front rows stop short behind a
+// white concrete block with a door at pitch level (its top = the end entrance's floor); the upper
+// rows WRAP round into the corner, over a grey raking side wall that runs down to the ground.
+//   front: rows < frontRows start frontS metres into the stand
+//   wrap:  ONE straight raking edge in plan — 0 m into the corner at the top of the white block,
+//          topE metres at the back walkway; along it a smooth grey wall (thickness `wall`) with a
+//          white coping, and just inside it a diagonal stair (`aisle` wide) serving the upper rows
+//          (the end entrance's own stair stops at the entrance)
+// stands with an open back (columns, trees seen through the louvres): Г, В, Б, i.e. segments 0 … OPEN_BACK_N-1
+export const OPEN_BACK_N = 5;   // Г, В and Б (segments 0–4)
+export const G_WRAP = { seg: 0, frontRows: 7, frontS: 9, topE: 17, wall: 0.45, aisle: 1.3 };
+// the same design at BOTH ends that meet a vehicle corner (aerial photo, Dec 2026): Г's start (wrap into
+// seg 7, side −1) and Б's end beside the main stand (wrap into seg 5, side +1 — the away fans' corner)
+export const WRAPS = [{ seg: 0, side: -1 }, { seg: 4, side: 1 }];
+export const wrapAt = seg => WRAPS.find(w => w.seg === seg) || null;
+const W_D0 = T1.rows[G_WRAP.frontRows].d;
+export const wrapEd = d => d <= W_D0 ? 0 : G_WRAP.topE * Math.min(1, (d - W_D0) / (N_BACK - W_D0));   // metres into the corner at depth d
+// EVERY entrance (not the players' tunnel) has a narrow bare flight of steps on each side of its mouth —
+// the way the fans walk from the entrance to their seats (user, 2026-12-19). FLANK_W metres wide each.
+export const FLANK_W = 1.0;
+export const isOpenSeg = seg => !!STANDS[((seg % 8) + 8) % 8].open;
+export const BLOCKS_PER = { side: 8, end: 5, corner: 2 };   // fallback only — sections come from STANDS[].ent
+
+// ─── PALETTE (ЦСКА) ───────────────────────────────────────────────────────────
+export const COL = {
+  seatRed:   0xc8102e,   // ЦСКА red seats
+  seatWhite: 0xf1eee8,   // white lettering
+  seatPress: 0xc8102e,   // press seats: red like the rest (close-up photo), tucked under the red desks
+  seatAway:  0xc8102e,   // away section Б6–Б7: red like every other seat (photo); glass fences set it apart
+  seatTaken: 0x9c9a97,   // taken seats go grey (block view)
+  seatGrey:  0xb9b7b3,   // "seats go grey, yours stays orange"
+  pick:      0xff7a1a,   // the orange of the choice (guide Ch.06)
+  soldTint:  0x7d7a77,   // a sold-out stand / block lights grey instead of orange
+  tread:     0xa8a49b,   // precast concrete treads
+  riser:     0x8f8b82,   // darker risers
+  aisle:     0xf4f2ec,   // much lighter aisle steps — they draw the radial lines
+  soffit:    0x77736b,
+  fascia:    0xdcd9d3,   // light pitch-side wall
+  facade:    0x2a2c30,   // dark wall behind the louvres
+  louvre:    0x5a5042,   // dark graphite-bronze underside of the louvre blades (real photos) …
+  louvreLit: 0xa58c5c,   // … and the gold-bronze upper faces that catch the sun
+  roofTruss: 0xb8141f,   // red steel lattice along the back of the roof
+  skyFascia: 0xe9e8e4,   // the white fascia slabs of the main stand
+  backRed:   0xb3141f,   // red vertical slat cladding at the back of the stands (IPA visualization)
+  rim:       0xf3f2ee,   // white facade rim
+  roof:      0xe6e4de,   // off-white roof deck seen from above (aerial photo, Dec 2026)
+  roofUnder: 0xe4e6e8,   // light grey corrugated underside (real photos)
+  steel:     0xbfc3c8,   // light silver roof steel (photo from Г18: no dark trusses)
+  grass:     0x2f8f36,
+  grassDark: 0x267a2d,
+  plaza:     0xd3cec2,
+  road:      0x3a3835,
+  tree:      0x2f6a2a,
+  trunk:     0x5a3d22,
+  glass:     0x9fc4e8,
+  plaster:   0xd9c9ad,   // warm beige skybox plaster
+  leather:   0xb3121e,   // red padded VIP armchairs (like the new dugout seats)
+  chairTaken: 0x8a8580,  // taken armchairs go grey
+};
+
+// ─── PRICING + AVAILABILITY (mock, in-browser; no backend) ─────────────────────
+export const PRICES = { A: 60, V: 35, V2: 30, G: 25, G2: 25, B: 30 };
+export const TIER_ADD = [0];
+export const VIP_PRICE = 250;
+export const VIP_TAKEN = 0.3;                            // share of skybox armchairs already taken
+export const CURRENCY = 'лв';                             // Bulgarian lev, for ЦСКА Sofia
+
+// The ultras end Г is sold out (season tickets), one block of В too — so free seats feel real.
+export const SOLD_OUT_STAND = 'G';
+export const SOLD_OUT_BLOCK = { stand: 'V', tier: 0, nth: 2 };
+export const SOLD_RANDOM = 0.22;                         // scattered taken seats elsewhere
+export const WHITE_ACCENT = 0;                        // fraction of white scattered seats
+
+// availability label from remaining count (guide: avail = n => …)
+export const availLabel = n => n <= 0 ? ['Sold out', 'no'] : n <= 20 ? [`${n} left`, 'few'] : [`${n.toLocaleString()} left`, 'ok'];
