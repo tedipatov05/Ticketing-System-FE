@@ -18,10 +18,13 @@ function frame16x9(canvas) {
 export async function initRealistic({ canvas, context, toast }) {
   const btn = $('#real-btn');
   let enabled = false;
-  let model = '';
-  try { const c = await (await fetch('/api/config')).json(); enabled = c.realistic; model = c.model || ''; } catch { /* plain static server */ }
-  if (!enabled) { btn.hidden = true; return; }
-  btn.hidden = false;
+  let model = '', why = 'Photoreal mode needs the app server: stop your current server and run  npm start  in the project folder, then open http://127.0.0.1:8000';
+  try {
+    const c = await (await fetch('/api/config')).json(); enabled = !!c.realistic; model = c.model || '';
+    if (!enabled) why = 'Photoreal mode needs your Higgsfield key: put HF_API_KEY_ID and HF_API_KEY_SECRET in .env, then restart  npm start';
+  } catch { /* opened through a plain static server (IDE preview, python -m http.server): no /api */ }
+  btn.hidden = false;                                        // always visible, so you can see it exists and why it is off
+  if (!enabled) { btn.classList.add('off'); btn.addEventListener('click', () => toast(why, 7000)); return; }
 
   const ov = document.createElement('div'); ov.id = 'photo';
   ov.innerHTML = `

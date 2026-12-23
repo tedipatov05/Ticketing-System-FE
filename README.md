@@ -85,7 +85,9 @@ The 3D scene is real-time, so it can only look so real. The **✨ Realistic** bu
    HF_API_KEY_ID=...
    HF_API_KEY_SECRET=...
    ```
-3. Start the app with `npm start`. The terminal says whether photoreal mode is on, and the ✨ button appears.
+3. Start the app with `npm start` and open <http://127.0.0.1:8000>. The terminal says whether photoreal mode is on.
+
+The ✨ button is always in the top bar. If it is dashed, clicking it tells you what is missing: either you are not running through `npm start` (an IDE preview or `python3 -m http.server` has no `/api`), or the key is not in `.env`.
 
 How it works: the browser never sees your key. The method follows the Omnya Lab stadium guide: the 3D frame is the **only** reference and the prompt says what is in it.
 1. The browser renders a **clean** frame (no orange picks, hovers or lit armchairs), centre-crops it to **16:9** and scales it to at most 1920 px wide.

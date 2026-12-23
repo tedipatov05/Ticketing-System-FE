@@ -17,7 +17,7 @@
   #bar .nm{font-size:20px;font-weight:900;letter-spacing:4px;font-family:"Arial Black",system-ui,sans-serif}
   #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
   #real-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffd9a0aa;border-radius:8px;background:linear-gradient(135deg,#ffffff26,#ffffff10);color:#fff;font:700 12px/1 system-ui;cursor:pointer}
-  #real-btn:hover{background:#ffffff40} #real-btn:disabled{opacity:.5;cursor:default}
+  #real-btn:hover{background:#ffffff40} #real-btn:disabled{opacity:.5;cursor:default} #real-btn.off{opacity:.7;border-style:dashed}
   #night-btn{margin-left:0;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
   #night-btn:hover{background:#00000055}
 
@@ -64,7 +64,7 @@
   #tip .tt-p span{font-size:9.5px;color:#7c848e;font-weight:700;letter-spacing:1px;white-space:nowrap}
   #tip .tt-p b{font-size:20px;color:#ff6a00;font-weight:900}
 
-  #toast{position:fixed;left:50%;top:118px;transform:translate(-50%,-8px);z-index:40;background:#1d222b;color:#fff;
+  #toast{position:fixed;left:50%;top:118px;transform:translate(-50%,-8px);z-index:40;max-width:min(560px,calc(100vw - 28px));text-align:center;background:#1d222b;color:#fff;
     border:1px solid #3a4252;padding:8px 14px;border-radius:9px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
   #toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -250,7 +250,7 @@
     <polygon points="30,7 35.8,22.8 52.5,22.8 39,32.5 44.8,48.3 30,38.5 15.2,48.3 21,32.5 7.5,22.8 24.2,22.8" fill="#fff"/>
   </svg>
   <div><div class="nm">ЦСКА</div><div class="sb">Стадион „Българска армия" · Pick your seat</div></div>
-  <button id="real-btn" hidden title="Make this view photorealistic with Higgsfield AI (uses credits)">✨ Realistic</button><button id="night-btn" title="Day / night">☾ Night</button>
+  <button id="real-btn" title="Make this view photorealistic with Higgsfield AI (uses credits)">✨ Realistic</button><button id="night-btn" title="Day / night">☾ Night</button>
 </div>
 
 <div id="leg"></div>
