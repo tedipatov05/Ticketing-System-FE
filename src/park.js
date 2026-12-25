@@ -63,9 +63,6 @@ function weld(g) {                                    // merge coincident vertic
   }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o;
 }
-// tree detail, set by buildPark() from the quality tier (quality.js): lumps = [core, ring, top] blobs per broadleaf crown
-let LOD = { detail: 1, lumps: 'full', rmax: 600, sp: 7.5, trunk: 7 };
-const LUMPS = { full: [3, 7, 3], ring: [2, 5, 2], min: [2, 4, 1] };
 function lumpy(detail, amp, seed) {                   // one unit blob, gently knobbly
   const g = weld(new THREE.IcosahedronGeometry(1, detail)), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
@@ -94,25 +91,25 @@ function mergeTone(parts, yMin, yMax, dark = 0.6) {   // [geometry, matrix][] �
 const TM = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
 // a broadleaf crown of unit height (0 … 1) and unit radius, built like a cloud: a core of three masses,
 // a ring of smaller lumps round the middle, a few on top — so the outline is soft and irregular
-function broadleafCrown(seed, detail = LOD.detail) {
-  const r = rndOf(seed + 11), parts = [], [nCore, nRing, nTop] = LUMPS[LOD.lumps];
-  for (let k = 0; k < nCore; k++) parts.push([lumpy(detail, 0.2, seed + k), TM((r() - 0.5) * 0.3, 0.42 + k * 0.14, (r() - 0.5) * 0.3, 0.62, 0.36, 0.62), 0.85]);
-  const n = nRing;
+function broadleafCrown(seed, detail = 1) {
+  const r = rndOf(seed + 11), parts = [];
+  for (let k = 0; k < 3; k++) parts.push([lumpy(detail, 0.2, seed + k), TM((r() - 0.5) * 0.3, 0.42 + k * 0.14, (r() - 0.5) * 0.3, 0.62, 0.36, 0.62), 0.85]);
+  const n = 7;
   for (let k = 0; k < n; k++) {
     const a = k / n * Math.PI * 2 + r() * 0.5, rr = 0.6 + r() * 0.16, y = 0.3 + r() * 0.34, sz = 0.3 + r() * 0.14;
     parts.push([lumpy(detail, 0.26, seed + k * 3.1), TM(Math.cos(a) * rr, y, Math.sin(a) * rr, sz, sz * 0.85, sz), 0.92 + r() * 0.12]);
   }
-  for (let k = 0; k < nTop; k++) { const a = r() * Math.PI * 2, rr = r() * 0.35; parts.push([lumpy(detail, 0.22, seed + 40 + k), TM(Math.cos(a) * rr, 0.78 + r() * 0.08, Math.sin(a) * rr, 0.3, 0.22, 0.3), 1.08]); }
+  for (let k = 0; k < 3; k++) { const a = r() * Math.PI * 2, rr = r() * 0.35; parts.push([lumpy(detail, 0.22, seed + 40 + k), TM(Math.cos(a) * rr, 0.78 + r() * 0.08, Math.sin(a) * rr, 0.3, 0.22, 0.3), 1.08]); }
   return mergeTone(parts, 0.08, 1.02, 0.68);
 }
-function bush(seed) { return mergeTone([[lumpy(LOD.detail, 0.28, seed), new THREE.Matrix4()]], -1, 1, 0.62); }   // shrubs need the colour attribute too
-function farCrown() { return mergeTone([[lumpy(LOD.detail, 0.2, 3), TM(0, 0.55, 0, 0.9, 0.48, 0.9)]], 0.1, 1.03, 0.6); }
+function bush(seed) { return mergeTone([[lumpy(1, 0.28, seed), new THREE.Matrix4()]], -1, 1, 0.62); }   // shrubs need the colour attribute too
+function farCrown() { return mergeTone([[lumpy(1, 0.2, 3), TM(0, 0.55, 0, 0.9, 0.48, 0.9)]], 0.1, 1.03, 0.6); }
 // spruce: a stack of drooping, slightly ragged cones (unit height, unit radius at the bottom)
 function spruceCrown() {
   const parts = [];
   for (let k = 0; k < 7; k++) {
     const y0 = 0.04 + k * 0.13, h = 0.34, r = 1 - k * 0.135;
-    const g = new THREE.ConeGeometry(r, h, LOD.detail ? 10 : 6, 1, false), P = g.attributes.position;
+    const g = new THREE.ConeGeometry(r, h, 10, 1, false), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); if (P.getY(i) < 0) { const j = 1 + 0.12 * Math.sin(i * 2.3 + k); P.setX(i, x * j); P.setZ(i, z * j); P.setY(i, P.getY(i) - 0.05 * Math.abs(Math.sin(i * 1.7))); } }
     parts.push([weld(g), TM(0, y0 + h / 2, 0, 1, 1, 1)]);
   }
@@ -121,13 +118,12 @@ function spruceCrown() {
 function poplarCrown() {                              // tall narrow column, built of stacked knobbly lumps
   const parts = [], r = rndOf(31);
   for (let k = 0; k < 7; k++) { const y = 0.1 + k * 0.13, w = 0.3 * Math.sin(Math.PI * (0.12 + k * 0.12)) + 0.08;
-    parts.push([lumpy(LOD.detail, 0.3, 20 + k), TM((r() - 0.5) * 0.12, y, (r() - 0.5) * 0.12, w + 0.06, 0.12, w + 0.06), 0.9 + r() * 0.15]); }
+    parts.push([lumpy(1, 0.3, 20 + k), TM((r() - 0.5) * 0.12, y, (r() - 0.5) * 0.12, w + 0.06, 0.12, w + 0.06), 0.9 + r() * 0.15]); }
   return mergeTone(parts, 0.02, 1.0, 0.6);
 }
 
 // ── the whole park ───────────────────────────────────────────────────────────────
-export function buildPark(scene, lod = {}) {
-  LOD = { ...LOD, ...lod };
+export function buildPark(scene) {
   const rnd = rndOf(99), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
   const keep = [];                                    // circles to keep free of trees: [x, z, r]
   const lines = [];                                   // polylines to keep free: { pts, hw }
@@ -298,7 +294,7 @@ export function buildPark(scene, lod = {}) {
     for (const [kx, kz, kr] of keep) if (kr && Math.hypot(x - kx, z - kz) < kr + cr * 0.4) return;
     trees[kind].push({ x, z, h, cr, ch, clear, yaw: hash(Math.round(x * 11), Math.round(z * 17)) * Math.PI * 2, f, dist });
   };
-  const NEAR = 300, RMAX = LOD.rmax, SP = LOD.sp;
+  const NEAR = 300, RMAX = 600, SP = 7.5;
   for (let gx = -RMAX; gx <= RMAX; gx += SP) for (let gz = -RMAX; gz <= RMAX; gz += SP) {
     const dist = Math.hypot(gx, gz); if (dist > RMAX) continue;
     const near = dist < NEAR, step = near ? SP : SP * 1.5;
@@ -320,7 +316,7 @@ export function buildPark(scene, lod = {}) {
   const crownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const trunkMat = lam(0x76695c);                    // grey-brown bark
   const allT = [...trees.broad, ...trees.poplar, ...trees.spruce, ...trees.far];
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.38, 1, LOD.trunk).translate(0, 0.5, 0), trunkMat, allT.length);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.38, 1, 7).translate(0, 0.5, 0), trunkMat, allT.length);
   allT.forEach((t, i) => trunk.setMatrixAt(i, M.compose(new THREE.Vector3(t.x, 0, t.z), Q, new THREE.Vector3(t.cr * 0.11 + 0.3, (t.clear ?? t.h * 0.3) + (t.ch ?? t.h * 0.7) * 0.45, t.cr * 0.11 + 0.3))));
   trunk.instanceMatrix.needsUpdate = true; trunk.castShadow = true; scene.add(trunk);
   const crowns = (geo, list, colFn, sy = 0.62) => {

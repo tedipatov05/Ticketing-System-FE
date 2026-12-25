@@ -44,91 +44,33 @@ function seatGeometry() {
   return g;
 }
 
-// A far-away seat: pan top, back front and back top as three quads (6 triangles instead of 26). Same colours and
-// normals, so a stand looks the same from the overview, at a quarter of the triangles.
-function seatGeometryLow() {
-  const q = (a, b, c, d, n, shade) => ({ v: [a, b, c, a, c, d], n, shade });
-  const tilt = -0.2, cy = Math.cos(tilt), sy = Math.sin(tilt);
-  const rot = (x, y, z) => [x, y * cy - z * sy, y * sy + z * cy];            // the back is rotated about x like the real one
-  const bk = (x, y, z) => { const p = rot(x, y, z); return [p[0], p[1] + 0.68, p[2] - 0.17]; };
-  const quads = [
-    q([-0.22, 0.465, -0.15], [-0.22, 0.465, 0.25], [0.22, 0.465, 0.25], [0.22, 0.465, -0.15], [0, 1, 0], 1),                 // pan top
-    q(bk(-0.22, -0.2, 0.025), bk(0.22, -0.2, 0.025), bk(0.22, 0.2, 0.025), bk(-0.22, 0.2, 0.025), [0, 0.2, 1], 0.92),       // back, front face
-    q(bk(-0.22, 0.2, -0.025), bk(-0.22, 0.2, 0.025), bk(0.22, 0.2, 0.025), bk(0.22, 0.2, -0.025), [0, 1, 0], 0.92),         // back, top edge
-  ];
-  const pos = [], nor = [], col = [];
-  for (const k of quads) for (const p of k.v) { pos.push(...p); nor.push(...k.n); col.push(k.shade, k.shade, k.shade); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-
-// All seats: the stands are cut into chunks of ~500 consecutive seats (a stand's seats are consecutive in the layout).
-// Every chunk is two InstancedMeshes — the detailed seat and the simple one — that share their matrices and ONE colour
-// buffer, and update() shows just the chunks that are in view, the near ones detailed. (Before: one mesh with all 18,237
-// seats, always drawn in full, 474k triangles whatever the camera saw.)
-const CHUNK = 500;
-export function buildSeatMesh(L, lodDist = 120) {
-  const { seats } = L, total = seats.length;
+export function buildSeatMesh(L) {
+  const { seats } = L;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
-  const hiG = seatGeometry(), loG = seatGeometryLow();
+  const mesh = new THREE.InstancedMesh(seatGeometry(), mat, seats.length);
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
-  const mats = new Float32Array(total * 16), color = new Float32Array(total * 3);
   for (const s of seats) {
     Q.setFromAxisAngle(UP, Math.atan2(-s.nx, -s.nz));     // local +z → toward the pitch
     P.set(s.x, s.y, s.z);
-    M.compose(P, Q, S).toArray(mats, s.i * 16);
+    mesh.setMatrixAt(s.i, M.compose(P, Q, S));
   }
+  mesh.instanceMatrix.needsUpdate = true;
   markLettering(L);
-  const base = new Float32Array(total * 3);
+  const base = new Float32Array(seats.length * 3);
   // red seats, white ЦСКА letters on sector В, graphite seats in the away section
   const cR = lin(COL.seatRed), cW = lin(COL.seatWhite), cA = lin(COL.seatAway);
   const cP = lin(COL.seatPress);
   for (const s of seats) { const b = L.blocks[s.block], c = s.press ? cP : b.away ? cA : (s.letter || s.white) ? cW : cR; base.set([c.r, c.g, c.b], s.i * 3); }
-  color.set(base);
-
-  const group = new THREE.Group(), chunks = [], attrs = [];
-  for (let a = 0; a < total;) {
-    let b = Math.min(total, a + CHUNK);
-    while (b < total && seats[b].stand === seats[b - 1].stand && b - a < CHUNK) b++;
-    const st = seats[a].stand; while (b > a + 1 && seats[b - 1].stand !== st) b--;          // never cross a stand: its seats are one run
-    const n = b - a;
-    const im = new THREE.InstancedBufferAttribute(mats.subarray(a * 16, b * 16), 16), ic = new THREE.InstancedBufferAttribute(color.subarray(a * 3, b * 3), 3);
-    attrs.push(ic);
-    const make = g => { const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix = im; m.instanceColor = ic; m.count = n; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; group.add(m); return m; };
-    const hi = make(hiG), lo = make(loG);
-    let cx = 0, cy = 0, cz = 0; for (let i = a; i < b; i++) { cx += seats[i].x; cy += seats[i].y; cz += seats[i].z; }
-    cx /= n; cy /= n; cz /= n;
-    let r = 0; for (let i = a; i < b; i++) r = Math.max(r, Math.hypot(seats[i].x - cx, seats[i].y - cy, seats[i].z - cz));
-    chunks.push({ hi, lo, c: new THREE.Vector3(cx, cy, cz), r: r + 1 });
-    a = b;
-  }
-  const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere();
-  let lastKey = '';
-  return {
-    mesh: group, base, color, attrs,
-    // call before rendering: the chunks in view, near ones detailed. Returns true if the picture's content changed.
-    update(camera) {
-      camera.updateMatrixWorld();
-      fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      let key = '';
-      for (const k of chunks) {
-        sph.set(k.c, k.r);
-        const vis = fr.intersectsSphere(sph), near = vis && camera.position.distanceTo(k.c) - k.r * 0.35 < lodDist;      // by the chunk's middle, so a long stand is not detailed all along
-        k.hi.visible = near; k.lo.visible = vis && !near; key += near ? 2 : vis ? 1 : 0;
-      }
-      const changed = key !== lastKey; lastKey = key; return changed;
-    },
-  };
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(base.slice(), 3);
+  return { mesh, base };
 }
 
 // ─── COLOUR LAYERS ──────────────────────────────────────────────────────────
 // paint(list of [indices, hex]) restores the last painted seats to their base
 // colour, then applies the new layers in order (later layers win).
-export function makePainter(seatView) {
-  const { color: arr, base, attrs } = seatView;
+export function makePainter(mesh, base) {
+  const arr = mesh.instanceColor.array;
   let painted = [];
   return function paint(layers) {
     for (const list of painted) for (const i of list) { arr[i * 3] = base[i * 3]; arr[i * 3 + 1] = base[i * 3 + 1]; arr[i * 3 + 2] = base[i * 3 + 2]; }
@@ -142,7 +84,7 @@ export function makePainter(seatView) {
       }
       painted.push(list);
     }
-    for (const a of attrs) a.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
   };
 }
 

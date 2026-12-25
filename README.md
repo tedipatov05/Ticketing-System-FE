@@ -57,19 +57,6 @@ Then open <http://localhost:8000>.
 | `?intro=0` | Skip the opening flight over the park |
 | `?night=1` | Start in night mode |
 | `?auto=1` | Play a scripted demo tour of the whole booking flow |
-| `?quality=low\|mid\|high` | Force a quality tier (see below); otherwise it is picked from the device |
-
-### Quality tiers (older phones)
-
-On first load the app picks a tier from the device (`saveData`, mobile user agent, memory and CPU cores). The ⚙ button in the top bar cycles through the tiers, and the choice is remembered in `localStorage`.
-
-| Tier | Pixel ratio | Shadows | Reflections | Seats | Park | Frame rate |
-| --- | --- | --- | --- | --- | --- | --- |
-| high | up to 1.5 | 4096 soft | day and night | detailed within 120 m | full | uncapped |
-| mid | up to 1.25 | 2048 | day and night | detailed within 40 m | thinner crowns | uncapped |
-| low | 1 | off | off | detailed within 22 m | few lumps, smaller radius | 30 fps while moving |
-
-On every tier the page only redraws when something changed, seats are drawn in chunks that are culled and switched to a 6-triangle model at a distance, the park is hidden while you are inside the bowl, and the render resolution drops on its own if the frame rate falls. Measured per frame (software renderer, 800×450): about 1.67M triangles on high and 0.5M on low in the overview, and 0.3M on low in the block view (it was 2.0M before).
 
 ## How to use it
 
@@ -95,8 +82,7 @@ src/
   layout.js         pure maths (no three.js): oval coordinates, stands → blocks → rows → seats,
                     ray picking and the guide cameras (camStand, camBlock, camSeat, ...)
   geometry.js       builds the bowl: stairs, aisles, entrances, fences
-  seats.js          chunked instanced seats with distance LOD, colour layers, ЦСКА lettering
-  quality.js        device detection and the low/mid/high tier settings
+  seats.js          instanced seat mesh, colour layers, ЦСКА lettering
   stadium.js        pitch, facade, roof, skyboxes, video boards, signs
   park.js           Borisova Gradina: trees, roads, plaza
   lighting.js       sky, sun, floodlights
@@ -123,7 +109,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
 - **Unofficial model:** the stadium is modelled from public photos and press renders. It is an approximation, not an official plan.
-- **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). Older phones get the low tier automatically, but they have not been tested on real hardware, only in a software renderer. There is no pinch-to-zoom yet. Very old browsers (before 2019) need the `es-module-shims` fallback, which loads from a CDN, and need network access for three.js too.
+- **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). A machine with a real GPU is recommended.
 
 ## Tech
 
