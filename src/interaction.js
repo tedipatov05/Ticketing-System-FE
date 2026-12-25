@@ -18,7 +18,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function initInteraction(o) {
-  const { camera, canvas, L, paint, roof, boards, sky, ui, snapshot } = o;
+  const { camera, canvas, L, paint, roof, boards, park, sky, ui, snapshot } = o;
   const { seats, blocks, stands } = L;
 
   const st = { level: 'stadium', stand: -1, block: -1, seat: -1, box: null, chair: -1 };
@@ -53,8 +53,13 @@ export function initInteraction(o) {
   // the video boards hang right in the sightline of the corner blocks (user, Dec 2026): out of the way
   // while a stand / block / seat is being chosen, back for the view FROM the seat and for the ticket photos
   let boardsOff = false;
+  // the picture is drawn only when something changed (main.js asks takeDirty()): the camera, the seat colours, any step of the choice
+  let dirty = true;
   function applyCam() {
+    dirty = true;
     boards.visible = !boardsOff || st.level === 'pov';
+    // the park (thousands of trees) cannot be seen from inside the bowl: not drawn while the eye is low and within the stadium
+    if (park) { const e = camera.position; park.visible = !(Math.abs(e.x) < 140 && Math.abs(e.z) < 115 && e.y < 45); }
     if (st.level === 'pov' || st.level === 'boxview') {
       camera.position.copy(eye);
       const cp = Math.cos(pov.pitch);
@@ -66,6 +71,7 @@ export function initInteraction(o) {
       camera.lookAt(tgt);
     }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();                       // picking reads it between two drawn frames
     roof.setOpacity(roofO);
   }
   function setView(v) { eye.copy(V(v.eye)); tgt.copy(V(v.target)); fov = v.fov; if (v.roof !== undefined) roofO = v.roof; applyCam(); }
@@ -161,6 +167,7 @@ export function initInteraction(o) {
   let flyPaint = null;
   const takenOf = b => blocks[b].taken ??= blocks[b].seats.filter(i => seats[i].sold && !seats[i].press);   // press seats stay red under their desks
   function repaint() {
+    dirty = true;
     if (flyPaint) return paint(flyPaint);
     const Ls = [];
     switch (st.level) {
@@ -221,6 +228,7 @@ export function initInteraction(o) {
     (n ? `<div class="tt-a ${n <= 2 ? 'few' : 'ok'}">${n} of 8 armchairs free</div></div><div class="tt-p">${money(VIP_PRICE)}</div>` : `<div class="tt-a no">Sold out</div></div>`); };
 
   function hud() {
+    dirty = true;
     const crumbs = [['„Българска армия"', 'stadium']];
     if (st.stand >= 0 && st.level !== 'stadium') crumbs.push([stands[st.stand].label, 'stand']);
     if (st.block >= 0 && !['stadium', 'stand'].includes(st.level)) crumbs.push([`Block ${blocks[st.block].num}`, 'block']);
@@ -651,6 +659,9 @@ export function initInteraction(o) {
   const idle = f => (...a) => (st.level === 'fly' ? null : f(...a));   // ignore buttons mid-flight
   return {
     update, back,
+    busy: () => intro.on || !!leg || st.level === 'fly',     // the camera is moving by itself
+    takeDirty: () => { const d = dirty; dirty = false; return d; },
+    markDirty: () => { dirty = true; },
     replayIntro: () => (st.level === 'stadium' ? playIntro() : null),   // start animation again (debug / a replay button)
     upgrade: idle(() => st.level === 'seat' && !vip.offer && offerVip()),
     vipGo: idle(() => st.level === 'seat' && vip.offer && goVipRow()),

@@ -16,7 +16,9 @@
   #bar svg{width:34px;height:34px;flex-shrink:0}
   #bar .nm{font-size:20px;font-weight:900;letter-spacing:4px;font-family:"Arial Black",system-ui,sans-serif}
   #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
-  #night-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
+  #q-btn{margin-left:auto;height:30px;padding:0 10px;border:1px solid #ffffff55;border-radius:8px;background:#00000026;color:#ffd0d4;font:700 11px/1 system-ui;cursor:pointer;text-transform:uppercase;letter-spacing:.5px}
+  #q-btn:hover{background:#00000055}
+  #night-btn{margin-left:8px;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
   #night-btn:hover{background:#00000055}
 
   /* legend */
@@ -132,6 +134,7 @@
     .ticket{width:calc(100vw - 12px);height:176px}
     .ticket .view{flex-basis:32%} .ticket .stub{flex-basis:60px}
     #hint,#leg{display:none}
+    #bar .sb{display:none} #bar .nm{font-size:17px;letter-spacing:3px}
     #cart{width:calc(100vw - 28px);max-height:44vh;top:auto;bottom:14px}
   }
 
@@ -192,6 +195,17 @@
   #order .dn{display:none;padding:34px 20px;text-align:center;font-size:22px;font-weight:900;color:#1f8c3a}
   #order.done .oh,#order.done .ol,#order.done .of{display:none} #order.done .dn{display:block}
 
+
+  /* loading screen: shown at once, while the stadium is built in steps (old phones take a few seconds) */
+  #boot{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0c0f14;color:#eef1f4;
+    text-align:center;padding:24px;transition:opacity .6s}
+  #boot.done{opacity:0;pointer-events:none}
+  #boot .bt{font:900 38px/1 "Arial Black",system-ui,sans-serif;letter-spacing:8px;color:#fff}
+  #boot .bt::after{content:"";display:block;width:54px;height:4px;margin:14px auto 0;background:#d0142e}
+  #boot .sp{width:30px;height:30px;border-radius:50%;border:3px solid #ffffff2a;border-top-color:#d0142e;animation:bsp 1s linear infinite}
+  @keyframes bsp{to{transform:rotate(360deg)}}
+  #boot .bs{font-size:14px;color:#aeb4bc;max-width:420px} #boot .bt2{font-size:12px;color:#7c848e;min-height:16px}
+  #boot.err .sp{display:none} #boot.err .bs{color:#ffb0b6;font-size:15px}
   /* start animation: fade from black, letterbox bars, title card */
   #intro{position:fixed;inset:0;z-index:60;pointer-events:none}
   #intro.gone{display:none}
@@ -214,6 +228,7 @@
 </style>
 </head>
 <body>
+<div id="boot"><div class="bt">ЦСКА</div><i class="sp"></i><div class="bs">Loading the stadium…</div><div class="bt2"></div></div>
 <canvas id="c"></canvas>
 
 <div id="bar">
@@ -223,7 +238,7 @@
     <polygon points="30,7 35.8,22.8 52.5,22.8 39,32.5 44.8,48.3 30,38.5 15.2,48.3 21,32.5 7.5,22.8 24.2,22.8" fill="#fff"/>
   </svg>
   <div><div class="nm">ЦСКА</div><div class="sb">Стадион „Българска армия" · Pick your seat</div></div>
-  <button id="night-btn" title="Day / night">☾ Night</button>
+  <button id="q-btn" title="Graphics quality">⚙</button><button id="night-btn" title="Day / night">☾ Night</button>
 </div>
 
 <div id="leg"></div>
@@ -238,6 +253,23 @@
 <div id="veil"></div>
 <div id="ticket" class="ticket" hidden></div>
 
+<script>
+  // 1) browsers without import maps (iPhones before iOS 16.4, old Androids): load a small polyfill, only for them
+  if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
+    document.write('<script src="https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js" integrity="sha384-ie1x72Xck445i0j4SlNJ5W5iGeL3Dpa0zD48MZopgWsjNB/lt60SuG1iduZGNnJn" crossorigin="anonymous"><\/script>');
+  }
+  // 2) say so, instead of a blank page, when the browser cannot run it or is very slow
+  (function () {
+    function say(t, err) { var b = document.getElementById('boot'); if (!b) return; if (err) b.className = 'err'; b.querySelector(err ? '.bs' : '.bt2').textContent = t; }
+    window.addEventListener('error', function () { if (!window.__stadium) say('This browser could not start the 3D view. Please update it, or try Chrome or Safari.', true); });
+    setTimeout(function () { if (!window.__stadium) say('Still loading… older phones need a little longer.'); }, 12000);
+    document.addEventListener('DOMContentLoaded', function () {
+      var c = document.createElement('canvas'), ok = false;
+      try { ok = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) {}
+      if (!ok) say('This device does not support 3D graphics (WebGL). Try another browser or turn on hardware acceleration.', true);
+    });
+  })();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }
 </script>
