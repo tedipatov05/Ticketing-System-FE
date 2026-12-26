@@ -1,0 +1,8 @@
+{
+  "name": "stadium-tools",
+  "private": true,
+  "type": "module",
+  "description": "Build-time helpers (not shipped to visitors)",
+  "scripts": { "intro": "node record-intro.mjs" },
+  "devDependencies": { "ffmpeg-static": "^5.2.0", "puppeteer-core": "^23.0.0" }
+}

@@ -57,6 +57,20 @@ Then open <http://localhost:8000>.
 | `?intro=0` | Skip the opening flight over the park |
 | `?night=1` | Start in night mode |
 | `?auto=1` | Play a scripted demo tour of the whole booking flow |
+| `?intro=video` / `?intro=live` | Force the recorded opening flight / the live one (see below); otherwise a weak device gets the recording |
+
+### The same stadium on every device
+
+The stadium is never reduced: every device gets the same lighting, shadows, reflections, trees and seats. Nothing is simplified for weaker hardware. What is done instead, without changing a pixel: the page shows a loading screen and builds in steps, it draws a frame only when something changed, and the night reflections are built when you first press Night.
+
+The one thing a weak device is spared is the **opening flight over the park**. Devices that report little memory or few cores (or have data saver on) play a recording of the same flight (`assets/intro-l.mp4` wide, `assets/intro-p.mp4` for a phone held upright, 3–4 MB each, recorded from this scene at high quality, with the title and letterbox bars as on the live page) while the stadium is built behind it. It ends on the overview the live page opens on, so the hand-over is a short cross-fade. Click or any key skips it. If the video cannot play (autoplay blocked, file missing) the live flight plays instead. Choosing a stand, block and seat is live 3D on every device. `?intro=video` plays the recording anywhere, `?intro=live` always flies it live.
+
+Record the videos again after changing the stadium or the flight:
+
+```bash
+cd tools && npm install        # once: puppeteer-core and ffmpeg-static, it uses the Chrome you already have
+node record-intro.mjs          # both; --variant p for the tall one only; set SOFTWARE_GL=1 on a machine without a usable GPU
+```
 
 ## How to use it
 
@@ -82,13 +96,17 @@ src/
   layout.js         pure maths (no three.js): oval coordinates, stands → blocks → rows → seats,
                     ray picking and the guide cameras (camStand, camBlock, camSeat, ...)
   geometry.js       builds the bowl: stairs, aisles, entrances, fences
-  seats.js          instanced seat mesh, colour layers, ЦСКА lettering
+  seats.js          chunked instanced seats with distance LOD, colour layers, ЦСКА lettering
+  quality.js        decides whether a device plays the recorded opening flight
+  introvideo.js     plays the recorded opening flight
   stadium.js        pitch, facade, roof, skyboxes, video boards, signs
   park.js           Borisova Gradina: trees, roads, plaza
   lighting.js       sky, sun, floodlights
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
+assets/             intro-l.mp4, intro-p.mp4 (recorded opening flight for weak devices)
+tools/              record-intro.mjs, build-time only
 docs/screenshots/   images used in this README
 ```
 
@@ -109,7 +127,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
 - **Unofficial model:** the stadium is modelled from public photos and press renders. It is an approximation, not an official plan.
-- **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). A machine with a real GPU is recommended.
+- **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). Older phones play the opening flight as a recording, but the stadium itself is always full quality, so a very old phone may still struggle. This has not been tested on real hardware. There is no pinch-to-zoom yet. Very old browsers (before 2019) need the `es-module-shims` fallback, which loads from a CDN, and need network access for three.js too.
 
 ## Tech
 

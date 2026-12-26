@@ -46,7 +46,7 @@ export function createUI(h) {
 
   // ─── toast ───────────────────────────────────────────────────────────────
   const toastEl = $('#toast'); let tt = 0;
-  function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('on'), 1800); }
+  function toast(msg, ms = 1800) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('on'), ms); }
 
   // ─── ticket ──────────────────────────────────────────────────────────────
   const el = $('#ticket'), veil = $('#veil');
