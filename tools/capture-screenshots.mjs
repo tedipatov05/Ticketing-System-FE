@@ -128,6 +128,7 @@ try {
     { name: '11-corner-v-b', eye: [-34,14,19], target: [-67,7,46], fov: 58 },
     { name: '12-dugouts', eye: [25,2.5,-35.5], target: [16,0.15,-42], fov: 60 },
     { name: '13-away-corner', eye: [-35,10,-15], target: [-68,7,-40], fov: 60 },
+    { name: '14-sector-a-skyboxes', eye: [0,30,1], target: [0,6.5,-48], fov: 46 },
   ]) {
     await page.evaluate(view => {
       const S = window.__stadium; S.roof.setOpacity(1); S.boards.visible = true;
@@ -138,7 +139,7 @@ try {
     console.log('Captured ' + view.name);
   }
   assert.deepEqual(errors, [], 'Browser errors');
-  console.log('13 screenshots refreshed; seat selection, VIP upgrade and order summary checked.');
+  console.log('14 screenshots refreshed; seat selection, VIP upgrade and order summary checked.');
 } finally {
   await browser.close();
 }

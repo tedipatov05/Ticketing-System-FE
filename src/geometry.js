@@ -122,19 +122,18 @@ export function buildBowl(L) {
     [N_BACK + 0.85, OPEN_BACK_FLOOR], [BOWL_DEPTH + 3.6, OPEN_BACK_FLOOR]], [jitter(cT, 99), cW, cW, cW, lin(0x8f8c86)]));
   grp.add(new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
 
-  // ── sector А, the main stand: lower seating, walkway, then two hospitality floors —
-  //    each a white slab edge with a solid balustrade, an outdoor armchair row and a
-  //    continuous glazed lounge — then the roof's front slab and the deck
+  // ── sector А: lower seating, recessed catering windows, then two hospitality
+  //    balconies with pale slab edges and dark lounges behind the outdoor chairs.
   const lastA = T1.rows[A_ROWS - 1], dA = lastA.d + lastA.T, [L1, L2] = VIP_LEVELS;
-  const cCarpet = lin(0x5a2a2c), cLounge = lin(0xefe2cc), cCeil = lin(0xe6e2da);
+  const cCarpet = lin(0x5c5354), cLounge = lin(0x141e21), cCeil = lin(0x30383b);
   const EA = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EA, T1, 0, A_ROWS);
   const floorPts = (L, yBelow) => [
-    [L.front, yBelow], [L.front, L.floor + 0.45], [L.front + 0.25, L.floor + 0.45], [L.front + 0.25, L.floor],   // slab edge + low upstand (glass rail above)
-    [L.back, L.floor], [L.back, L.ceil],                                                                     // floor, lit back wall
+    [L.front, yBelow], [L.front, L.sill], [L.front + 0.22, L.sill], [L.front + 0.22, L.floor],
+    [L.back, L.floor], [L.back, L.ceil],
   ];
   const floorCols = [cW, cW, cW, cCarpet, cLounge];
-  const caterCols = [cW, cW, cW, lin(0x8a7f73), lin(0xe8cfa6)];   // floor 1: stone floor, warm bar wall
+  const caterCols = [cW, cW, cW, lin(0x444b4e), lin(0x121b20)];
   const C = CATER;
   EA.push(...path([
     [dA, lastA.y], ...floorPts(C, lastA.y),                // floor 1: bar + catering lounge
@@ -155,7 +154,7 @@ export function buildBowl(L) {
   // photo from А by the Г corner (2026-12-26): the back wall is only closed up to А's first-floor walkway; that walkway
   // carries on across the corner as a concrete bridge with a glass rail (people walk over the vehicle passage), and above
   // it the corner is OPEN — columns, the steel slats of the facade and the trees behind them, under the LED ribbon
-  const yDeck = CATER.floor - 0.7;
+  const yDeck = BAL_Y - 0.7;
   const EO = path([[T1.d0, 0.03], [N_BACK, 0.03], [N_BACK, yDeck]], [lin(0xb4b0a8), lin(0x9d9a93)]);   // grey concrete back wall (photo)
   const EU = path([[N_BACK + 0.4, yDeck], [N_BACK + 0.4, BOWL_TOP]], lin(0xffffff)).map(e => ({ ...e, uvScale: 6 }));
   const EUc = path([[N_BACK + 0.4, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], cS);
@@ -175,7 +174,7 @@ export function buildBowl(L) {
   fullOutline.push([N_BACK, T1.yEnd], [N_BACK, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
   const aOutline = [[T1.d0, 0], [T1.d0, T1.y0]];
   T1.rows.slice(0, A_ROWS).forEach(r => { aOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
-  aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.floor + 0.45], [L1.front, CATER.ceil], [L1.front, L1.floor + 0.45], [L2.front, L1.ceil], [L2.front, L2.floor + 0.45],
+  aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.sill], [L1.front, CATER.ceil], [L1.front, L1.sill], [L2.front, L1.ceil], [L2.front, L2.sill],
     [L2.front + STEP, L2.ceil], [L2.front + STEP, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
   const capMat = new THREE.MeshStandardMaterial({ color: lin(COL.skyFascia), roughness: 0.85, side: THREE.DoubleSide });   // white end walls
   for (let seg = 0; seg < 8; seg++) {
@@ -305,7 +304,7 @@ function buildOpenCornerBackdrop(seg, bottom) {
 // wall, between А's end wall and the raking wall of the corner wrap (it widens as the wrap goes deeper), a glass rail with a
 // steel top rail along its edge, and concrete columns under it either side of the vehicle passage
 function buildCornerDeck(c) {
-  const grp = new THREE.Group(), yT = CATER.floor, yB = yT - 0.7;
+  const grp = new THREE.Group(), yT = BAL_Y, yB = yT - 0.7;
   grp.name = c === 7 ? 'Г / А corner bridge' : 'Б / А corner bridge';
   const wLo = WRAPS.find(w => w.seg === (c + 7) % 8 && w.side > 0), wHi = WRAPS.find(w => w.seg === (c + 1) % 8 && w.side < 0);
   const profile = wLo || wHi;
@@ -684,12 +683,12 @@ function buildFrontTerrace(seg, n, doorF, L) {
 }
 
 // ─── FLOOR 1 OF THE MAIN STAND: BAR + CATERING (open to every sector-А ticket) ─────────
-// Behind the glazing: long bar counters against the warm back wall with bottle shelves, high tables
-// with stools, warm pendant lights; at the slab edge a standing terrace with drink ledges on the rail.
+// Recessed behind the top seats; the outside reads as a narrow dark window band.
 function buildCatering() {
   const grp = new THREE.Group(), M = new THREE.Matrix4(), C = CATER, SL = segLen(A_SEG, C.glass);
   const span = u => u > A_SEG + 0.03 && u < A_SEG + 0.97;
-  const bars = [], shelves = [], tables = [], stools = [], lamps = [], ledges = [];
+  grp.name = 'Recessed catering lounge';
+  const bars = [], shelves = [], tables = [], stools = [];
   for (let k = 0; k < 7; k++) {                                  // seven bar counters, 9 m long, along the back wall
     const uc = A_SEG + (k + 0.5) / 7, w = 9;
     bars.push([uc, C.back - 1.1, C.floor + 0.55, w, 1.1, 0.7]);
@@ -699,24 +698,12 @@ function buildCatering() {
     const u = A_SEG + x / SL; if (!span(u)) continue;
     tables.push([u, C.glass + 1.6, C.floor + 1.05, 0.7, 0.06, 0.7], [u, C.glass + 1.6, C.floor + 0.52, 0.08, 1.04, 0.08]);
     for (const o of [-0.55, 0.55]) stools.push([u + o / SL, C.glass + 1.6, C.floor + 0.38, 0.38, 0.76, 0.38]);
-    lamps.push([u, C.glass + 2.4, C.ceil - 0.35, 0.45, 0.25, 0.45]);
   }
-  for (let x = 1.5; x < SL - 1.5; x += 6) { const u = A_SEG + x / SL; if (span(u)) ledges.push([u, C.front + 0.32, C.floor + 1.08, 4.5, 0.05, 0.3]); }
   const mk = (list, mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length); list.forEach((a, i) => placeBox(m, i, ...a, M)); m.instanceMatrix.needsUpdate = true; grp.add(m); };
   mk(bars, std(0x3a2a22, 0.5, 0.1));                              // dark-wood bar counters
-  mk(shelves, new THREE.MeshBasicMaterial({ color: lin(0xd9b77a) })); // lit bottle shelves
+  mk(shelves, std(0x292d30, 0.8));
   mk(tables, std(0x26282c, 0.4, 0.5));
   mk(stools, std(0xc8102e, 0.5));                                 // red stools
-  mk(lamps, new THREE.MeshBasicMaterial({ color: lin(0xffe2a8) })); // warm pendants
-  mk(ledges, std(0xf1efea, 0.5));                                 // drink ledges on the terrace rail
-  // "БАР · BAR" signs hanging just inside the glass
-  const t = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#c8102e'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = '800 34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('БАР · BAR', 128, 34); const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx; })();
-  for (const f of [0.18, 0.5, 0.82]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
-    placeOne(m, A_SEG + f, C.glass + 0.25, C.ceil - 0.55); m.rotation.y += Math.PI; grp.add(m);
-  }
   return grp;
 }
 
@@ -1042,12 +1029,15 @@ function buildVomitories(L) {
 // ─── SKYBOX GLASS BAND ────────────────────────────────────────────────────────
 function buildSkyGlass() {                         // glass only along sector А
   const us = { us: uSamples(28, SKY_SEG, 1) }, grp = new THREE.Group();
-  // lounge glazing: dark, reflective solar-control glass — from outside / above in daylight the two
-  // hospitality floors read as one dark glass band (aerial photo, Dec 2026); the lit lounge still shows through
-  grp.add(new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L => path([[L.glass, L.floor + 0.05], [L.glass, L.ceil - 0.05]], lin(0xffffff))), us),
-    std(0x22323a, 0.04, 0.55, { transparent: true, opacity: 0.55, vertexColors: true, depthWrite: false, envMapIntensity: 1.3 })));
-  grp.add(new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L => path([[L.front + 0.12, L.floor + 0.45], [L.front + 0.12, L.floor + 1.05]], lin(0xffffff))), us),   // glass rail on the slab edge
-    std(COL.glass, 0.05, 0.2, { transparent: true, opacity: 0.22, vertexColors: true, depthWrite: false })));
+  grp.name = 'Hospitality glazing';
+  const windows = new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L =>
+    path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - 0.05]], lin(0xffffff))), us),
+    std(0x102b2a, 0.18, 0.35, { transparent: true, opacity: 0.9, vertexColors: true, depthWrite: false, envMapIntensity: 0.65 }));
+  windows.name = 'Dark hospitality windows'; grp.add(windows);
+  const rail = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.02]], lin(0xffffff))), us),
+    std(0x8faaa8, 0.08, 0.15, { transparent: true, opacity: 0.08, vertexColors: true, depthWrite: false }));
+  rail.name = 'Clear balcony balustrades'; grp.add(rail);
   return grp;
 }
 

@@ -58,10 +58,9 @@ export const DUGOUT_FRONT_Z = DUGOUT.floorFrontZ + DUGOUT.stepDepth * DUGOUT.ste
 export const PLAYER_TUNNEL = { halfWidth: 2.15, backZ: -(BHW + T1.rows[5].d) + 0.12, frontZ: -(PW / 2 + 2.0), eaveY: 2.35, ridgeY: 2.68 };
 
 // ─── SECTOR А, THE MAIN STAND (its own cross-section, from the Nov 2026 photos) ────
-// Lower seating of A_ROWS rows → walkway → then TWO hospitality floors stacked, each:
-// a light slab edge with a solid balustrade, outdoor rows of padded armchairs, and a
-// continuous glazed lounge behind (no walls between the boxes — lit vertical strips and
-// TVs only). The second slab carries the LED ribbon. Then the roof's front slab.
+// Lower seating → low recessed catering windows → two hospitality balconies.
+// The close-up has two stepped seat rows below, one above, dark structural bays,
+// pale slab edges and a central enclosure interrupting the upper seating.
 // The 20 executive skyboxes are 10 per floor along the lounges.
 export const A_SEG = 6, A_ROWS = 14;
 // photos: the entrances open ON the stair aisles (white walls, steps running down from them) —
@@ -75,22 +74,20 @@ export const A_LAYOUT = { crossRow: -1, vom: { hw: 1.3, stairs: { side: [1, 2, 3
   ent: { side: [[1, 'H'], [3, 'M'], [5, 'L'], [7, 'H']] } } };
 const A_LAST = T1.rows[A_ROWS - 1];
 export const BAL_F = A_LAST.d + A_LAST.T + 1.2;   // front edge of the first slab
-export const LOUNGE_H = 3.0, LOUNGE_D = 5.0, SLAB = 0.7, OUT_ROW = 2.2, STEP_BACK = 1.0;
-// one entry per floor: slab edge d, floor y, glass line d, ceiling y, back wall d
-// floor n above the lower seating (0, 1, 2), each stepped back a little
-const hospLevel = (n, k) => {
-  const front = BAL_F + n * STEP_BACK, floor = A_LAST.y + 1.1 + n * (LOUNGE_H + SLAB);
-  return { k, n, front, floor, glass: front + OUT_ROW, ceil: floor + LOUNGE_H, back: front + OUT_ROW + LOUNGE_D };
-};
-// Floor 1 (user, 2026-12-13): the public bar + catering lounge — every sector-А ticket holder can walk
-// in for drinks and food — with a standing terrace at the slab edge. The skyboxes are ONE FLOOR HIGHER:
-// floors 2 and 3 (the frontal photo shows three glazed bands above the lower seating).
-export const CATER = hospLevel(0, -1);
-export const VIP_LEVELS = [0, 1].map(k => hospLevel(k + 1, k));
-export const VIP_SEATS_PER_ROW = 14, VIP_SEAT_ROWS = [2, 1];
+export const LOUNGE_H = 4.25, LOUNGE_D = 5.0, SLAB = 0.45, OUT_ROW = 2.65, STEP_BACK = 0.8;
+// Most of the catering room is behind the seating, with only its upper windows exposed.
+export const CATER = { k: -1, n: 0, front: BAL_F, floor: A_LAST.y - 1.1,
+  sill: A_LAST.y + 0.12, glass: BAL_F + 0.55, ceil: A_LAST.y + 1.55, back: BAL_F + 7.2 };
+export const VIP_LEVELS = [0, 1].map(k => {
+  const front = BAL_F - 0.15 + k * STEP_BACK, floor = CATER.ceil + SLAB + k * (LOUNGE_H + SLAB);
+  return { k, n: k + 1, front, floor, sill: floor + 0.12, glass: front + OUT_ROW,
+    ceil: floor + LOUNGE_H, back: front + OUT_ROW + LOUNGE_D };
+});
+export const VIP_SEATS_PER_ROW = 16, VIP_SEAT_ROWS = [2, 1];
+export const VIP_CENTRAL = { halfWidth: 5.0, clearance: 0.25, frontOffset: -0.35, drop: 0.85 };
 export const SKY_COUNT = 20, SKY_PER_LEVEL = 10;  // 20 executive skyboxes, 10 per floor
 export const SKY_SEG = A_SEG;
-export const BAL_Y = CATER.floor;                 // kept for the raking end wall (lowest hospitality floor)
+export const BAL_Y = A_LAST.y + 1.1;              // existing corner bridge and raking end-wall datum
 
 // No horizontal cross-aisle (removed): entrances open straight onto the stair aisles.
 export const TIER_LAYOUT = [
@@ -102,7 +99,8 @@ export const TIER_LAYOUT = [
 export const layoutFor = seg => seg === A_SEG ? A_LAYOUT : TIER_LAYOUT[0];
 
 export const N_BACK = T1.dEnd + 1.2;                         // concourse wall behind the last row
-export const BOWL_TOP = Math.max(T1.yEnd + 3.0, VIP_LEVELS[1].ceil + 1.2);   // top of the stands (both profiles)
+// Keep the common roof datum independent of the main stand's recessed hospitality floors.
+export const BOWL_TOP = Math.max(T1.yEnd + 3.0, A_LAST.y + 12.7);
 export const BOWL_DEPTH = Math.max(VIP_LEVELS[1].back, N_BACK) + 1.5;        // back of the bowl
 
 // Continuous roof over every seat: from just outside the facade to in front of row 1.

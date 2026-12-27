@@ -12,7 +12,7 @@
 import {
   BHL, BHW, BCR, SEAT_P, AISLE_HW, SECTOR_HW, TIERS, TIER_LAYOUT, STANDS,
   PRICES, TIER_ADD, SOLD_OUT_STAND, SOLD_OUT_BLOCK, SOLD_RANDOM, WHITE_ACCENT,
-  BOWL_TOP, BOWL_DEPTH, SKY_COUNT, SKY_PER_LEVEL, SKY_SEG, BLOCKS_PER,
+  BOWL_TOP, BOWL_DEPTH, SKY_COUNT, SKY_PER_LEVEL, SKY_SEG, BLOCKS_PER, VIP_CENTRAL, VIP_SEATS_PER_ROW, VIP_SEAT_ROWS,
   A_SEG, A_ROWS, BAL_F, N_BACK, layoutFor, VIP_LEVELS, CATER, isOpenSeg, wrapEd, WRAPS, wrapAt, FLANK_W, HOME_FENCE,
 } from './config.js';
 export const isA = u => Math.floor(((u % 8) + 8) % 8) === A_SEG;
@@ -297,8 +297,8 @@ export function pickHeight(d, u = 0) {
   if (isOpenSeg(Math.floor(((u % 8) + 8) % 8))) return d < N_BACK ? 0.02 : BOWL_TOP;   // open corner: floor, back wall
   if (isA(u) && d >= TIERS[0].rows[A_ROWS].d) {      // main stand above its lower seating
     const [L1, L2] = VIP_LEVELS;
-    if (d < BAL_F) return TIERS[0].rows[A_ROWS - 1].y;   // walkway
-    if (d < L1.front) return CATER.floor + 1.0;           // floor 1: bar terrace balustrade
+    if (d < Math.min(BAL_F, L1.front)) return TIERS[0].rows[A_ROWS - 1].y; // walkway under the overhang
+    if (d < L1.front) return CATER.sill;                 // recessed catering windows
     if (d < L2.front) return L1.floor + 1.0;              // floor 2: skyboxes, balustrade / armchairs
     if (d < L2.front + 1.0) return L2.floor + 1.0;        // floor 3: skyboxes, balustrade / armchairs
     return d > BOWL_DEPTH + 3 ? -1 : BOWL_TOP;
@@ -421,8 +421,30 @@ export function seatEye(L, i) {                     // 2: the view from the seat
 // the 20 executive boxes: 10 side by side on each of the two hospitality floors of sector А
 export function skyboxes() {
   const out = [], seg = SKY_SEG, n = SKY_PER_LEVEL;
-  for (let lv = 0; lv < SKY_COUNT / n; lv++)
-    for (let k = 0; k < n; k++) out.push({ id: out.length + 1, lv, L: VIP_LEVELS[lv], seg, u: seg + (k + 0.5) / n, u0: seg + k / n, u1: seg + (k + 1) / n });
+  for (let lv = 0; lv < SKY_COUNT / n; lv++) {
+    const L = VIP_LEVELS[lv], halfGap = (VIP_CENTRAL.halfWidth + VIP_CENTRAL.clearance) / segLen(seg, L.front);
+    for (let k = 0; k < n; k++) {
+      let u0 = seg + k / n, u1 = seg + (k + 1) / n;
+      // Keep the upper central enclosure out of both the seating and the clickable box bounds.
+      if (lv === 1 && k === n / 2 - 1) u1 = seg + 0.5 - halfGap;
+      if (lv === 1 && k === n / 2) u0 = seg + 0.5 + halfGap;
+      out.push({ id: out.length + 1, lv, L, seg, u: (u0 + u1) / 2, u0, u1 });
+    }
+  }
+  return out;
+}
+
+// Paired seat groups with a narrow centre gap and a full aisle at each structural bay.
+export function skyboxSeats(box) {
+  const { L, seg } = box, length = segLen(seg, L.front), width = length * (box.u1 - box.u0);
+  const count = Math.min(VIP_SEATS_PER_ROW, Math.floor((width - 1.65) / 0.6 + 1e-6));
+  const rows = VIP_SEAT_ROWS[box.lv], pitch = (width - 1.65) / count, out = [];
+  for (let row = 0; row < rows; row++) for (let k = 0; k < count; k++) {
+    const along = (k - (count - 1) / 2) * pitch + (k < count / 2 ? -0.16 : 0.16);
+    out.push({ box: box.id, lv: box.lv, row: row + 1, num: row * count + k + 1,
+      u: box.u + along / length, d: L.front + (rows === 1 ? 1.5 : 0.72 + row * 1.25),
+      y: L.floor + (rows === 1 ? 0.28 : row * 0.42) });
+  }
   return out;
 }
 // the box at (u, floor) — used when a click lands on the hospitality floors

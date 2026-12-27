@@ -11,8 +11,8 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **Full 3D stadium:** the current layout generates **19,640 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
 - **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and matching curved returns beside А for Г and the away enclosure. Г and away blocks Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
 - **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and mesh separation around the away enclosure.
-- **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks, a public catering floor and two VIP hospitality floors.
-- **Match displays and surroundings:** two suspended scoreboards, a continuous LED ribbon, the roof, louvre facade and the surrounding park.
+- **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks and recessed catering windows. Above them, the lower VIP balcony has two stepped seat rows and the upper balcony has one, with dark glazing, pale slab edges and a central enclosure.
+- **Match displays and surroundings:** two suspended scoreboards, an LED ribbon around sectors Б, В and Г, the roof, louvre facade and the surrounding park. Sector А has plain balcony fascias.
 - **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.
 - **Whole block in view:** the block camera backs off until every seat of the block is on screen. The hanging video boards are hidden while you choose, so they never cover the seats.
 - **Several seats in one order:** pick up to 6.
@@ -27,6 +27,8 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 ## Screenshots
 
 The gallery is captured from the current app. Booking screenshots use generated demo availability.
+
+![Central sector А and the two skybox balconies](docs/screenshots/14-sector-a-skyboxes.jpg)
 
 | Г–В corner and low dividing fence | В–Б corner and entrance 11 |
 | :---: | :---: |
@@ -54,7 +56,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 ### Refresh the gallery
 
-The capture script uses Chrome and the real booking controls to regenerate all 13 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
+The capture script uses Chrome and the real booking controls to regenerate all 14 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
 
 ```bash
 cd tools

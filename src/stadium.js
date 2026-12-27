@@ -10,10 +10,10 @@
 import * as THREE from 'three';
 import {
   PL, PW, BHL, BHW, BCR, T1, BOWL_TOP, BOWL_DEPTH, COL, DUGOUT, DUGOUT_FRONT_Z, PLAYER_TUNNEL,
-  SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, VIP_LEVELS, VIP_SEATS_PER_ROW, VIP_SEAT_ROWS, isOpenSeg, STANDS,
+  SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, CATER, VIP_LEVELS, VIP_SEAT_ROWS, VIP_CENTRAL, SKY_PER_LEVEL, isOpenSeg, STANDS,
   ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF_LIFT, OPEN_BACK_N,
 } from './config.js';
-import { ovalPt, segLen, skyboxes } from './layout.js';
+import { ovalPt, segLen, skyboxes, skyboxSeats } from './layout.js';
 import { sweep, path, rrS, ring, beamMatrix, uSamples } from './geometry.js';
 import { lin, lam, std, basic } from './materials.js';
 
@@ -121,11 +121,9 @@ function buildLedRibbon() {
   const group = new THREE.Group(); group.name = 'Stadium LED ribbon';
   const face = matchDisplayMaterial(), casing = std(0x202328, 0.76, 0.2);
   const aluminium = std(0xa9afb5, 0.42, 0.7), c = lin(0xffffff), M = new THREE.Matrix4();
-  const [L1, L2] = VIP_LEVELS;
   const runs = [
     { d: RIBBON.d, bottom: RIBBON.bottom, height: RIBBON.height, us: uSamples(64, A_SEG + 1, 7) },
-    // On А the cabinets fit the slab fascia below the upper balcony's seats.
-    { d: L2.front - 0.05, bottom: L1.ceil + 0.04, height: L2.floor - L1.ceil - 0.08, us: uSamples(64, A_SEG, 1) },
+    // Sector А has plain pale balcony fascias in the central-stand reference.
   ];
   for (const run of runs) {
     const { d, bottom: y0, height, us } = run, y1 = y0 + height, depth = RIBBON.depth;
@@ -830,50 +828,64 @@ export function buildRoof(scene) {
 }
 
 // ─── SKYBOXES (sector А: two floors of open glazed lounges, 10 boxes each) ─────────
-// No walls between the boxes (photos): one continuous lounge per floor behind the glass,
-// warm vertical light strips every few metres, TVs hanging inside, and in front of the
-// glass: two stepped rows on the lower balcony, one on the upper balcony.
+// Dark glazed bays and paired chair groups: two stepped rows on the lower balcony,
+// one on the upper, interrupted by the central enclosure in the close-up reference.
 export function buildSkyboxes(scene) {
   const boxes = skyboxes();
   const M = new THREE.Matrix4();
-  const stripU = evenUs(VIP_LEVELS[0].glass, 2.6).filter(u => Math.floor(u) === A_SEG);
-  const strip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1, 0.08), new THREE.MeshBasicMaterial({ color: lin(0xffd59a) }), stripU.length * VIP_LEVELS.length);
-  const mull = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1, 0.07), std(0x202226, 0.4, 0.6), stripU.length * VIP_LEVELS.length);
-  const down = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.04, 0.5), new THREE.MeshBasicMaterial({ color: lin(0xfff0d6) }), stripU.length * VIP_LEVELS.length * 2);
-  let n = 0, nd = 0;
-  for (const L of VIP_LEVELS) for (const u of stripU) {
-    const h = L.ceil - L.floor;
-    strip.setMatrixAt(n, orient(M, u, L.glass + 0.35, L.floor + h / 2, 1, h - 0.4, 1));         // lit pilaster inside the glass
-    mull.setMatrixAt(n, orient(M, u + 0.013, L.glass, L.floor + h / 2, 1, h, 1));                 // glazing mullion
-    n++;
-    for (const dd of [1.6, 3.6]) down.setMatrixAt(nd++, orient(M, u + 0.0125, L.glass + dd, L.ceil - 0.03, 1, 1, 1));   // ceiling downlights
+  const structure = new THREE.Group(); structure.name = 'Hospitality balcony structure';
+  const dark = std(0x151f23, 0.6, 0.4), concrete = std(0xb5babd, 0.88);
+  const boxMesh = (name, u, d, y, w, h, depth, material = dark) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), material); mesh.name = name;
+    orient(M, u, d, y, 1, 1, 1).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    mesh.castShadow = mesh.receiveShadow = true; structure.add(mesh); return mesh;
+  };
+  // Black columns divide the balconies; narrow mullions divide their recessed glazing.
+  // The windows stay dark in daylight, without glowing pilasters or hanging green screens.
+  for (const L of [CATER, ...VIP_LEVELS]) {
+    const h = L.ceil - Math.max(L.floor, L.sill), y = L.ceil - h / 2;
+    for (let k = 0; k <= SKY_PER_LEVEL * 4; k++) {
+      const u = A_SEG + k / (SKY_PER_LEVEL * 4), major = k % 4 === 0;
+      boxMesh(major ? 'Hospitality structural column' : 'Hospitality window mullion',
+        u, L.glass - (major ? 0.12 : 0), y, major ? 0.38 : 0.055, h, major ? 0.48 : 0.08);
+    }
+    boxMesh('Hospitality window transom', A_SEG + 0.5, L.glass - 0.03, L.ceil - 0.55,
+      segLen(A_SEG, L.glass), 0.065, 0.1);
   }
-  [strip, mull, down].forEach(m => { m.instanceMatrix.needsUpdate = true; scene.add(m); });
-  // two TVs hanging inside every box, near the glass (the green screens in the photos)
-  const tvs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 0.7, 0.06), new THREE.MeshBasicMaterial({ color: lin(0x5fd38a) }), boxes.length * 2);
-  boxes.forEach((b, i) => [-0.25, 0.25].forEach((f, j) => tvs.setMatrixAt(i * 2 + j, orient(M, b.u + f * (b.u1 - b.u0), b.L.glass + 0.9, b.L.ceil - 0.65, 1, 1, 1))));
-  tvs.instanceMatrix.needsUpdate = true; scene.add(tvs);
 
-  // The lower hospitality balcony has a raised second row, as in the frontal reference.
   const chairs = [], rnd = makeRnd(4242);
   boxes.forEach(b => {
-    const w = segLen(b.seg, b.L.front) * (b.u1 - b.u0), gap = (w - 1.35) / VIP_SEATS_PER_ROW, rows = VIP_SEAT_ROWS[b.lv];
-    for (let row = 0; row < rows; row++) for (let k = 0; k < VIP_SEATS_PER_ROW; k++) {
-      const along = (k - (VIP_SEATS_PER_ROW - 1) / 2) * gap;
-      chairs.push({ box: b.id, lv: b.lv, row: row + 1, num: row * VIP_SEATS_PER_ROW + k + 1,
-        u: b.u + (along / w) * (b.u1 - b.u0), d: b.L.front + (rows === 1 ? 1.1 : 0.65 + row * 1.05),
-        y: b.L.floor + row * 0.34, taken: rnd() < VIP_TAKEN });
-    }
-    if (rows > 1) {
-      const terrace = new THREE.Mesh(new THREE.BoxGeometry(w - 1.2, 0.34, 1.02), std(0xbcc1c3, 0.86));
-      orient(M, b.u, b.L.front + 1.69, b.L.floor + 0.17, 1, 1, 1).decompose(terrace.position, terrace.quaternion, terrace.scale);
-      terrace.name = 'Hospitality raised rear row'; terrace.castShadow = terrace.receiveShadow = true; scene.add(terrace);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.17, 0.42), std(0xcbd0d1, 0.86));
-      orient(M, b.u0, b.L.front + 1.4, b.L.floor + 0.085, 1, 1, 1).decompose(step.position, step.quaternion, step.scale);
-      step.name = 'Hospitality aisle step'; step.receiveShadow = true; scene.add(step);
-    }
+    const w = segLen(b.seg, b.L.front) * (b.u1 - b.u0), rows = VIP_SEAT_ROWS[b.lv];
+    chairs.push(...skyboxSeats(b).map(c => ({ ...c, taken: rnd() < VIP_TAKEN })));
+    const rise = rows > 1 ? 0.42 : 0.28;
+    const depth = rows > 1 ? 1.14 : 1.38, d = b.L.front + (rows > 1 ? 2.05 : 1.6);
+    boxMesh(rows > 1 ? 'Hospitality raised rear row' : 'Hospitality upper seating platform',
+      b.u, d, b.L.floor + rise / 2, w - 1.15, rise, depth, concrete);
   });
-  const g = chairGeometry().scale(0.8, 1, 0.9);
+  // Short grey flights between seat groups, with all treads supported by the balcony slab.
+  for (const L of VIP_LEVELS) for (let k = 1; k < SKY_PER_LEVEL; k++) {
+    if (L.k === 1 && k === SKY_PER_LEVEL / 2) continue;
+    const rise = L.k === 0 ? 0.42 : 0.28, count = L.k === 0 ? 3 : 2;
+    for (let j = 0; j < count; j++) {
+      const h = rise * (j + 1) / count;
+      boxMesh('Hospitality aisle step', A_SEG + k / SKY_PER_LEVEL, L.front + 0.9 + j * 0.38,
+        L.floor + h / 2, 1.05, h, 0.38, concrete);
+    }
+  }
+  // Central dark enclosure: it interrupts the upper row and projects below its slab edge.
+  const upper = VIP_LEVELS[1], front = upper.front + VIP_CENTRAL.frontOffset;
+  const bottom = upper.floor - VIP_CENTRAL.drop, top = upper.ceil, width = VIP_CENTRAL.halfWidth * 2;
+  boxMesh('Upper central enclosure front', A_SEG + 0.5, front, (bottom + top) / 2, width, top - bottom, 0.2);
+  boxMesh('Upper central enclosure base', A_SEG + 0.5, (front + upper.glass) / 2, bottom + 0.12,
+    width, 0.24, upper.glass - front);
+  const sideU = VIP_CENTRAL.halfWidth / segLen(A_SEG, front);
+  for (const side of [-1, 1]) boxMesh('Upper central enclosure side', A_SEG + 0.5 + side * sideU,
+    (front + upper.glass) / 2, (bottom + top) / 2, 0.18, top - bottom, upper.glass - front);
+  boxMesh('Upper central enclosure glazing', A_SEG + 0.5, front - 0.115, upper.floor + 1.55,
+    width - 0.65, 2.5, 0.025, std(0x0b191e, 0.15, 0.45));
+  boxMesh('Upper central enclosure sill', A_SEG + 0.5, front - 0.18, bottom + 0.25, width + 0.15, 0.15, 0.4);
+  scene.add(structure);
+  const g = chairGeometry();
   const chairMesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.05 }), chairs.length);
   chairMesh.name = 'Hospitality armchairs';
   const free = lin(COL.leather), taken = lin(COL.chairTaken);
@@ -899,13 +911,14 @@ export function buildSkyboxes(scene) {
 }
 
 function chairGeometry() {
+  const pad = (w, h, depth) => new THREE.ExtrudeGeometry(rrS(w / 2, h / 2, 0.055),
+    { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 });
   const parts = [
-    new THREE.BoxGeometry(0.78, 0.22, 0.72).translate(0, 0.32, 0.04),
-    new THREE.BoxGeometry(0.78, 0.72, 0.2).rotateX(-0.15).translate(0, 0.72, -0.32),
-    new THREE.BoxGeometry(0.14, 0.32, 0.74).translate(-0.39, 0.52, 0),
-    new THREE.BoxGeometry(0.14, 0.32, 0.74).translate(0.39, 0.52, 0),
-    new THREE.BoxGeometry(0.7, 0.22, 0.6).translate(0, 0.11, 0),
-  ].map(p => p.toNonIndexed());
+    pad(0.48, 0.52, 0.095).rotateX(-Math.PI / 2).translate(0, 0.42, 0.02),
+    pad(0.48, 0.53, 0.1).rotateX(-0.12).translate(0, 0.68, -0.24),
+    ...[-1, 1].map(side => new THREE.BoxGeometry(0.045, 0.065, 0.44).translate(side * 0.275, 0.57, 0.01)),
+    ...[-1, 1].map(side => new THREE.BoxGeometry(0.04, 0.39, 0.06).translate(side * 0.17, 0.2, -0.07)),
+  ].map(p => p.index ? p.toNonIndexed() : p);
   let n = 0; parts.forEach(p => n += p.attributes.position.count);
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
   let o = 0;
