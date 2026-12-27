@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {
   PL, PW, TIERS, T1, COL, BOWL_DEPTH, BOWL_TOP, layoutFor, DUGOUT, DUGOUT_FRONT_Z,
-  SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE,
+  SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, aisleUs, segLen } from './layout.js';
 import { lin, std } from './materials.js';
@@ -232,29 +232,9 @@ export function buildBowl(L) {
   });
   rake.instanceMatrix.needsUpdate = true; rake.castShadow = true; grp.add(rake);
 
-  // glass segregation fence on the home side of the away section (Б6–Б7), front row to back (the far side
-  // is the raking wall of the corner wrap)
-  const fence = [];
-  const bSeg = STANDS.findIndex(s => s.away), bSt = STANDS[bSeg], nbB = bSt.ent.length, fOff = (AISLE_HW + 0.08) / segLen(bSeg, 10);
-  for (const u of [bSeg + bSt.away[0] / nbB + fOff]) T1.rows.forEach((r, i) => {   // beside the stair, on the away side
-    fence.push([u, r.d + r.T / 2, r.y + 1.1, 0.06, 2.2, r.T]);
-  });
-  // pitch-side fences (photo from Г18, Dec 2026): tall welded steel MESH on round posts with a gate at
-  // the foot of every staircase — along the ultras end Г (straight + corner) and the away section Б6–Б7
-  const bA = STANDS[bSeg];
-  const fenceRuns = [[WRAPS.find(w => w.seg === 0).frontS / segLen(0, T1.d0), 1],
-    [bSeg + bA.away[0] / nbB, bSeg + 1 - WRAPS.find(w => w.seg === bSeg).frontS / segLen(bSeg, T1.d0)]];
-  grp.add(buildMeshFences(L, [fenceRuns[0]], HOME_FENCE.height));
-  grp.add(buildMeshFences(L, [fenceRuns[1]]));
+  grp.add(buildMeshFences(L, [[WRAPS.find(w => w.seg === 0).frontS / segLen(0, T1.d0), 1]], HOME_FENCE.height));
+  grp.add(buildAwayEnclosure(L));
   grp.add(buildHomeSectorFence());
-  // the home | away segregation up the rake: the same mesh, on posts at every row
-  const mm = meshMaterial();
-  const fm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mm, fence.length);
-  fence.forEach((f, i) => placeBox(fm, i, ...f));
-  fm.instanceMatrix.needsUpdate = true; grp.add(fm);
-  const fpo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8), std(0xc3c7cc, 0.35, 0.85), fence.length);
-  fence.forEach(([u, d, y, , h, T], i) => { const p = ovalPt(u, d - T / 2); fpo.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, y, p.z), new THREE.Quaternion(), new THREE.Vector3(1, h + 0.1, 1))); });
-  fpo.instanceMatrix.needsUpdate = true; grp.add(fpo);
   grp.add(buildSafeStanding(L));
   grp.add(buildPressDesks(L));
   grp.add(buildCatering());
@@ -436,7 +416,7 @@ function buildAisles(L) {
   const gates = [];
   for (const v of L.stairs) {
     // the dark pitch-wall gate — except where the mesh fence (Г, away Б6–Б7) carries its own steel gate
-    const inFence = v.u < 2 || (STANDS[v.seg].away && v.u >= v.seg + STANDS[v.seg].away[0] / STANDS[v.seg].ent.length - 0.01);
+    const inFence = v.u < 2 || (v.seg === AWAY_SECTION.seg && v.u >= v.seg + AWAY_SECTION.start - 0.01);
     const x = ovalPt(v.u, T1.d0).x;
     const aboveBench = v.seg === A_SEG && DUGOUT.bays.some(([x0, x1]) => x > x0 && x < x1);
     if (v.minRow == null && !inFence && !aboveBench) gates.push(v.u);
@@ -491,6 +471,89 @@ function buildMeshFences(L, runs, H = 2.8) {
   }
   [pm, gm].forEach(m => { m.instanceMatrix.needsUpdate = true; m.castShadow = true; grp.add(m); });
   return grp;
+}
+
+// The away section has its own tall enclosure: the straight bay, curved podium
+// and raking side wall form one perimeter, as seen from sector А.
+function buildAwayEnclosure(L) {
+  const group = new THREE.Group(); group.name = 'Away sector enclosure';
+  const A = AWAY_SECTION, w = WRAPS.find(p => p.seg === A.seg), rows = T1.rows;
+  const first = rows[w.frontRows], podiumY = rows[w.frontRows - 1].y, top = A.fenceTop;
+  const length = segLen(A.seg, 0), start = A.seg + A.start + A.fenceOffset / length;
+  group.userData = { startU: start, top, homeBoundary: A.seg + A.start };
+  const floorAt = d => { for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) return rows[i].y; return T1.y0; };
+  const wallAt = d => {
+    for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) {
+      const next = rows[i + 1]; return rows[i].y + (next ? (next.y - rows[i].y) * (d - rows[i].d) / rows[i].T : 0) + 1.05;
+    }
+    return podiumY + 1.05;
+  };
+  const P = (u, d, y) => { const p = ovalPt(u, d); return new THREE.Vector3(p.x, y, p.z); };
+  const cornerU = d => A.seg + 1 + wrapEd(d, w) / segLen(A.seg + 1, d);
+  const entrance = L.voms.find(v => v.seg === A.seg && v.u > start && v.u < A.seg + 1);
+  const gatePoint = P(entrance.u, T1.d0, T1.y0);
+  const left = [], front = [], side = [], back = [];
+  for (const d of [...rows.map(r => r.d), N_BACK]) left.push(P(start, d, floorAt(d)));
+  const podiumStart = A.seg + 1 - w.frontS / length;
+  const frontUs = [...new Set([start, podiumStart, A.seg + 1,
+    ...Array.from({ length: 25 }, (_, k) => start + (A.seg + 1 - start) * k / 24)])].sort((a, b) => a - b);
+  for (const u of frontUs) front.push(P(u, T1.d0, u < podiumStart ? T1.y0 : podiumY));
+  for (let k = 1; k <= 24; k++) { const d = T1.d0 + (first.d - T1.d0) * k / 24; front.push(P(cornerU(d), d, podiumY)); }
+  for (const d of [...rows.slice(w.frontRows).map(r => r.d), N_BACK]) side.push(P(cornerU(d), d, wallAt(d)));
+  for (let k = 0; k <= 18; k++) back.push(P(start + (A.seg + 1 - start) * k / 18, N_BACK, T1.yEnd));
+  for (let k = 1; k <= 24; k++) back.push(P(A.seg + 1 + (cornerU(N_BACK) - A.seg - 1) * k / 24, N_BACK, T1.yEnd));
+
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d'); ctx.fillStyle = '#e0e4e2'; ctx.fillRect(0, 0, 1.8, 64); ctx.fillRect(0, 0, 64, 1.8);
+  const texture = new THREE.CanvasTexture(canvas); texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.encoding = THREE.sRGBEncoding; texture.anisotropy = 8;
+  const net = std(0xc4cccd, 0.76, 0.25, { map: texture, transparent: true, opacity: 0.58, alphaTest: 0.025, depthWrite: false, side: THREE.DoubleSide });
+  const steel = std(0xa9b5b8, 0.58, 0.6), posts = [], cables = [], M = new THREE.Matrix4();
+  const uniquePosts = new Set();
+  const post = p => {
+    if (Math.hypot(p.x - gatePoint.x, p.z - gatePoint.z) < 0.82) return;
+    const key = `${p.x.toFixed(2)},${p.z.toFixed(2)}`; if (uniquePosts.has(key)) return; uniquePosts.add(key);
+    posts.push({ p, height: top + 0.14 - p.y });
+  };
+  for (const [name, points] of [['Б boundary', left], ['front', front], ['corner side', side], ['rear', back]]) {
+    const positions = [], uv = [], indices = [], distances = [0];
+    for (let k = 0; k < points.length; k++) {
+      const p = points[k];
+      if (k) distances.push(distances[k - 1] + Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z));
+      positions.push(p.x, p.y, p.z, p.x, top, p.z);
+      uv.push(distances[k] / A.meshCell, p.y / A.meshCell, distances[k] / A.meshCell, top / A.meshCell);
+      if (k) {
+        const b = (k - 1) * 2; indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        const a = points[k - 1]; cables.push([new THREE.Vector3(a.x, top, a.z), new THREE.Vector3(p.x, top, p.z), 0.035]);
+        if (Math.max(a.y, p.y) + 1.1 < top) cables.push([a.clone().add(new THREE.Vector3(0, 1.1, 0)), p.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.035]);
+      }
+    }
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geometry.setIndex(indices); geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, net); mesh.name = `Away ${name} net`; group.add(mesh);
+    const end = distances.at(-1), count = Math.ceil(end / A.postSpacing);
+    for (let i = 0; i <= count; i++) {
+      const distance = end * i / count; let k = 1; while (k < distances.length - 1 && distances[k] < distance) k++;
+      const f = (distance - distances[k - 1]) / (distances[k] - distances[k - 1]);
+      const p = points[k - 1].clone().lerp(points[k], f);
+      if (name === 'Б boundary') p.y = Math.min(points[k - 1].y, points[k].y);
+      post(p);
+    }
+  }
+  for (const sign of [-1, 1]) post(P(entrance.u + sign * 0.85 / length, T1.d0, T1.y0));
+  const uprights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.065, 1, 10), steel, posts.length);
+  uprights.name = 'Away enclosure posts';
+  posts.forEach(({ p, height }, i) => uprights.setMatrixAt(i, M.makeScale(1, height, 1).setPosition(p.x, p.y + height / 2, p.z)));
+  const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, cables.length); ties.name = 'Away enclosure perimeter rails';
+  cables.forEach(([a, b, width], i) => ties.setMatrixAt(i, beamMatrix(a, b, width, width, M)));
+  for (const mesh of [uprights, ties]) { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = true; group.add(mesh); }
+  // A mesh gate marks the pitch access at the foot of the straight entrance stair.
+  const gate = new THREE.Group(); gate.name = 'Away pitch access gate'; gate.userData.u = entrance.u; group.add(gate);
+  for (const [du, y, width, height] of [[-0.75 / length, 1.15, 0.065, 2.3], [0.75 / length, 1.15, 0.065, 2.3], [0, 2.3, 1.56, 0.065], [0, 1.05, 1.5, 0.05]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.07), steel);
+    placeOne(m, entrance.u + du, T1.d0 - 0.04, T1.y0 + y); gate.add(m);
+  }
+  return group;
 }
 
 // A low silver mesh return follows the terrace and the Г | В seating rake.
@@ -866,7 +929,10 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const endCap = new THREE.ShapeGeometry(new THREE.Shape([[T1.d0, 0], [T1.d0, yTop], [dB, yTop], [dB, 0]].map(([d, y]) => new THREE.Vector2(d, y))));
   { const P = endCap.attributes.position; for (let i = 0; i < P.count; i++) { const p = ovalPt(sd < 0 ? g0 + wq / SL : g0 + 1 - wq / SL, P.getX(i)); P.setXYZ(i, p.x, P.getY(i), p.z); } endCap.computeVertexNormals(); }
   grp.add(new THREE.Mesh(endCap, new THREE.MeshStandardMaterial({ color: lin(0xd9d6cf), roughness: 0.85, side: THREE.DoubleSide })));
-  const pd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.06), dark); placeOne(pd, sd < 0 ? g0 + 0.72 * wq / SL : g0 + 1 - 0.72 * wq / SL, T1.d0 - 0.03, 1.15); grp.add(pd);
+  if (!w.returnDoor) {
+    const pd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.06), dark);
+    placeOne(pd, sd < 0 ? g0 + 0.72 * wq / SL : g0 + 1 - 0.72 * wq / SL, T1.d0 - 0.03, 1.15); grp.add(pd);
+  }
   if (w.baseE > 0) {
     // The shorter front platform turns into the corner and supports the first fanned seating row.
     const edge = [], contour = [], wallPos = [], wallIdx = [];
@@ -878,6 +944,36 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
     }
     for (let k = 1; k <= 12; k++) { const p = ovalPt(uAt(E(dS) * (1 - k / 12), dS), dS); contour.push(new THREE.Vector2(p.x, -p.z)); }
     const material = new THREE.MeshStandardMaterial({ color: cTop, roughness: 0.86, side: THREE.DoubleSide });
+    if (w.returnDoor) {
+      const distance = [0];
+      for (let k = 1; k < edge.length; k++) distance.push(distance[k - 1] + Math.hypot(edge[k].x - edge[k - 1].x, edge[k].z - edge[k - 1].z));
+      const door = w.returnDoor, centre = distance.at(-1) * door.at, lo = centre - door.width / 2, hi = centre + door.width / 2;
+      const pointAt = s => {
+        let k = 1; while (k < distance.length - 1 && distance[k] < s) k++;
+        const f = (s - distance[k - 1]) / (distance[k] - distance[k - 1]);
+        return new THREE.Vector3(edge[k - 1].x, 0, edge[k - 1].z).lerp(new THREE.Vector3(edge[k].x, 0, edge[k].z), f);
+      };
+      const cuts = [...distance, lo, hi].sort((a, b) => a - b); wallPos.length = wallIdx.length = 0;
+      for (let k = 1; k < cuts.length; k++) {
+        const a = pointAt(cuts[k - 1]), b = pointAt(cuts[k]), mid = (cuts[k - 1] + cuts[k]) / 2;
+        const bottom = mid > lo && mid < hi ? door.height : 0, base = wallPos.length / 3;
+        wallPos.push(a.x, bottom, a.z, a.x, yTop, a.z, b.x, bottom, b.z, b.x, yTop, b.z);
+        wallIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+      const a = pointAt(lo), b = pointAt(hi), tangent = b.clone().sub(a).normalize();
+      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x), mid = a.clone().add(b).multiplyScalar(0.5);
+      const doorway = new THREE.Group(); doorway.name = 'Away podium access doorway';
+      doorway.userData = { centre: mid.toArray(), normal: normal.toArray(), width: door.width, height: door.height }; grp.add(doorway);
+      const part = (name, offset, y, width, height, depth, mat, inset = 0.13) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat); mesh.name = name;
+        mesh.position.copy(mid).addScaledVector(tangent, offset).addScaledVector(normal, -inset); mesh.position.y = y;
+        mesh.rotation.y = Math.atan2(normal.x, normal.z); mesh.castShadow = mesh.receiveShadow = true; doorway.add(mesh);
+      };
+      part('Away podium doorway interior', 0, door.height / 2, door.width, door.height, 0.035, dark, 0.28);
+      for (const side of [-1, 1]) part('Away podium doorway jamb', side * (door.width / 2 + 0.035), door.height / 2, 0.07, door.height, 0.36, material);
+      part('Away podium doorway lintel', 0, door.height + 0.06, door.width + 0.14, 0.12, 0.36, material);
+      part('Away podium doorway threshold', 0, 0.025, door.width + 0.14, 0.05, 0.5, material, 0);
+    }
     const landing = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(contour)).rotateX(-Math.PI / 2), material);
     landing.name = `${STANDS[g0].sector} corner landing return`; landing.position.y = yTop; landing.castShadow = landing.receiveShadow = true; grp.add(landing);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(wallPos, 3)); geo.setIndex(wallIdx); geo.computeVertexNormals();

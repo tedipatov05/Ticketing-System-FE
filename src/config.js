@@ -110,6 +110,11 @@ export const ROOF_DO = BOWL_DEPTH + 4.5, ROOF_DI = -1;        // outer / inner e
 export const ROOF_LIFT = 4.0;
 export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF_LIFT;  // outer / inner edge height
 
+// Away photo: a short straight bay beside Б, opening out into the large corner fan.
+// Its two bookable blocks and its physical enclosure use the same boundary.
+export const AWAY_SECTION = { seg: 4, start: 0.765, split: 0.97, fenceOffset: 0.52,
+  fenceTop: T1.yEnd + 1.8, postSpacing: 3.2, meshCell: 0.22 };
+
 // ─── STANDS / SECTORS ───────────────────────────────────────────────────────────
 // 8 stands = the 8 perimeter segments (4 straights, 4 corners), grouped into the four
 // sectors. Each sector is a straight plus the corner after it, blocks numbered on, so
@@ -121,7 +126,7 @@ export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF
 //   4: −x end, 5: (−x,−z) corner, 6: −z side, 7: (+x,−z) corner.
 // The two corners beside the main stand have NO seats (photos): they are open vehicle
 // access corners for team buses and ambulances. The away fans are Б6–Б7, the two blocks
-// of the Б end nearest the main stand, behind glass segregation fences.
+// of the Б end nearest the main stand, inside a mesh enclosure.
 // SECTIONS (blocks) — sized from the official capacities (≈ 700–900 seats a section; Б has at least
 // Б1–Б7 since the away fans are "Б6 and Б7"): А 4, В 6, Г 7, Б 7. Each section has ONE entrance with
 // its staircase through the middle; plain staircases separate the sections (this reproduces the main
@@ -152,17 +157,14 @@ export const STANDS = [
   { seg: 3, id: 'V2', sector: 'В', label: 'Sector В',     sub: 'Corner',              kind: 'corner', gate: 'В2', ent: ['G', 'G'],
     entAt: [[0.42, 'G', { stairsAbove: false, flank: 0, seatClearance: 0.25 }]], plainAt: [0.18, 0.68], edgeAisles: false,
     bounds: [0, 0.42, 1], frontPlatform: 7, frontChamfer: [0.12, 0.88], doorF: 0.64, openBack: true },
-  // Б (aerial photo, Dec 2026, re-read): 7 blocks, a staircase on every block border; THREE entrances
-  // (red sign boxes, same height) — 1/7 and 3/7 for the home fans, 6/7 between Б6 and Б7 for the away
-  // fans; the glass fence runs on the plain stair at 5/7 (home | away). The А-side end has the same
-  // design as Г's (white block, upper rows wrapping into the corner over a raking wall); open back.
+  // Б: two home entrances, then the narrower away bay and its corner entrance.
+  // A fenced stair separates home seating from Б6; Б7 fans into the raised А-side corner.
   // Away = Б6–Б7, RED seats like the rest (photo).
   { seg: 4, id: 'B',  sector: 'Б', label: 'Sector Б',     sub: 'Home end',            kind: 'end',    gate: 'Б1', away: [5, 6], ent: ['G', 'G', 'G', 'G', 'G', 'G', 'G'],
     // no aisle between Б2|Б3 and Б4|Б5 (photo): those are block borders only, the seats run straight across
-    // Mirror Г's corner entrance and adjacent straight aisle across the pitch.
-    // The raised front rows, side flights and upper aisle share the same profile; blocks remain Б6–Б7.
-    entAt: [[1 / 7, 'G'], [3 / 7, 'G'], [0.88, 'G'], [0.94, 'G', { u: 5.34, minRow: 5 }]], plainAt: [5 / 7],
-    bounds: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1], openBack: true },
+    // Б6 contains the straight entrance; Б7 contains the curved return and its own entrance.
+    entAt: [[1 / 7, 'G'], [3 / 7, 'G'], [0.88, 'G'], [0.94, 'G', { u: 5.34, minRow: 5 }]], plainAt: [AWAY_SECTION.start],
+    bounds: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, AWAY_SECTION.start, AWAY_SECTION.split, 1], openBack: true },
   { seg: 5, id: 'X1', sector: '',  label: 'Vehicle access', sub: 'Buses · ambulances', kind: 'corner', open: true },
   // А (frontal photo, Dec 2026), from the Б end: staircases at 0.117 · 0.234 · 0.292 · 0.425 · 0.572 ·
   // 0.766 · 0.874 of the stand; spectator entrances only at 0.117, 0.292 and 0.874, all at the TOP of the
@@ -191,7 +193,7 @@ export const HOME_FENCE = { u: 2, clearance: 0.4, height: 2.2, postSpacing: 2.4 
 export const OPEN_BACK_N = 5;   // Г, В and Б (segments 0–4)
 export const G_WRAP = { seg: 0, frontRows: 5, frontS: 0.12 * 2 * (BHW - BCR) - AISLE_HW, baseE: 9, topE: 28, wall: 0.45, aisle: 0.3, edgeStair: false, straightCut: true };
 // The away corner in Б mirrors Г beside the other end of А.
-export const WRAPS = [{ ...G_WRAP, side: -1 }, { ...G_WRAP, seg: 4, side: 1 }];
+export const WRAPS = [{ ...G_WRAP, side: -1 }, { ...G_WRAP, seg: 4, side: 1, returnDoor: { at: 0.62, width: 1.9, height: 2.3 } }];
 export const wrapAt = seg => WRAPS.find(w => w.seg === seg) || null;
 export function wrapEd(d, profile = G_WRAP) {
   const d0 = T1.rows[profile.frontRows].d, base = profile.baseE;
@@ -217,7 +219,7 @@ export const COL = {
   seatRed:   0xd2171d,   // ЦСКА red seats
   seatWhite: 0xf1eee8,   // white lettering
   seatPress: 0xd2171d,   // press seats: red like the rest (close-up photo), tucked under the red desks
-  seatAway:  0xd2171d,   // away section Б6–Б7: red like every other seat (photo); glass fences set it apart
+  seatAway:  0xd2171d,   // away section Б6–Б7: red seats within the mesh enclosure
   seatTaken: 0x9c9a97,   // taken seats go grey (block view)
   seatGrey:  0xb9b7b3,   // "seats go grey, yours stays orange"
   pick:      0xff7a1a,   // the orange of the choice (guide Ch.06)

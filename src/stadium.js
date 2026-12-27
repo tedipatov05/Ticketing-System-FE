@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import {
   PL, PW, BHL, BHW, BCR, T1, BOWL_TOP, BOWL_DEPTH, COL, DUGOUT, DUGOUT_FRONT_Z, PLAYER_TUNNEL,
   SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, CATER, VIP_LEVELS, VIP_SEAT_ROWS, VIP_CENTRAL, SKY_PER_LEVEL, isOpenSeg, STANDS,
-  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF_LIFT, OPEN_BACK_N,
+  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF_LIFT, OPEN_BACK_N, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, segLen, skyboxes, skyboxSeats } from './layout.js';
 import { sweep, path, rrS, ring, beamMatrix, uSamples } from './geometry.js';
@@ -409,7 +409,7 @@ export function buildPitch(scene) {
 
   // "ГОСТИ · AWAY" sign on the pitch wall in front of the away section (Б6–Б7)
   {
-    const bSeg = STANDS.findIndex(s => s.away), st = STANDS[bSeg], uA = bSeg + (st.away[0] + st.away.length / 2) / st.ent.length;
+    const uA = AWAY_SECTION.seg + (AWAY_SECTION.start + 0.88) / 2;
     const t = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#2a2c33'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 40px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ГОСТИ  ·  AWAY', w / 2, h / 2 + 2); });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), new THREE.MeshBasicMaterial({ map: t }));
     const p = ovalPt(uA, T1.d0 - 0.03), q = new THREE.Quaternion().setFromAxisAngle(UPV, Math.atan2(-p.nx, -p.nz));
