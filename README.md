@@ -137,12 +137,14 @@ src/
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
-assets/             intro-l.mp4, intro-p.mp4 (recorded opening flight for weak devices)
+assets/             official CSKA crest and recorded opening flight for weak devices
 tools/              capture-screenshots.mjs and record-intro.mjs; development tools only
 docs/screenshots/   images used in this README
 ```
 
 `layout.js` imports nothing from three.js, so the seat layout and the picking maths can run in plain Node for tests.
+
+The header uses the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
 
 ## Configuration
 
