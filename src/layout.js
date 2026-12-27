@@ -13,7 +13,7 @@ import {
   BHL, BHW, BCR, SEAT_P, AISLE_HW, SECTOR_HW, TIERS, TIER_LAYOUT, STANDS,
   PRICES, TIER_ADD, SOLD_OUT_STAND, SOLD_OUT_BLOCK, SOLD_RANDOM, WHITE_ACCENT,
   BOWL_TOP, BOWL_DEPTH, SKY_COUNT, SKY_PER_LEVEL, SKY_SEG, BLOCKS_PER,
-  A_SEG, A_ROWS, BAL_F, N_BACK, layoutFor, VIP_LEVELS, CATER, isOpenSeg, G_WRAP, wrapEd, WRAPS, wrapAt, FLANK_W,
+  A_SEG, A_ROWS, BAL_F, N_BACK, layoutFor, VIP_LEVELS, CATER, isOpenSeg, wrapEd, WRAPS, wrapAt, FLANK_W, HOME_FENCE,
 } from './config.js';
 export const isA = u => Math.floor(((u % 8) + 8) % 8) === A_SEG;
 
@@ -105,24 +105,29 @@ export function generateLayout() {
   // each section: ONE entrance with its staircase through the middle; plain staircases on every
   // section border, including the borders between stands and sectors (not at an open corner's end wall)
   const voms = [], stairs = [], flanks = [];
-  const entRows = (h, n) => h === 'H' ? [n - 5, n - 2] : h === 'T' ? [1, 4] : h === 'U' ? [12, 15] : h === 'G' ? [7, 10] : h === 'M' ? [Math.round(n * 0.38), Math.round(n * 0.38) + 3] : [1, 4];
+  const entRows = (h, n) => h === 'H' ? [n - 5, n - 2] : h === 'T' ? [0, 4] : h === 'U' ? [12, 15] : h === 'G' ? [7, 10] : h === 'M' ? [Math.round(n * 0.38), Math.round(n * 0.38) + 3] : [1, 4];
   TIERS.forEach((t, ti) => { for (let seg = 0; seg < 8; seg++) {
     const st = STANDS[seg], nb = blocksPerStand(seg, ti);
     if (!nb) continue;
     const nRows = seg === A_SEG ? A_ROWS : t.rows.length;
     if (st.entAt) {                                    // explicit entrances (photos) + only the plain stairs listed
       const fp = st.frontPlatform ? { minRow: st.frontPlatform, maxRow: 999 } : {};   // stairs start above a front terrace
-      if (!isOpenSeg(seg - 1)) stairs.push({ tier: ti, seg, u: seg, plain: true, ...fp });
+      if (!isOpenSeg(seg - 1) && st.edgeAisles !== false && STANDS[(seg + 7) % 8].edgeAisles !== false)
+        stairs.push({ tier: ti, seg, u: seg, plain: true, ...fp });
       for (const f of st.plainAt || []) stairs.push({ tier: ti, seg, u: seg + f, plain: true, ...fp });
       for (const [f, h, opt] of st.entAt) {
-        const u = seg + f, [from, to] = entRows(h, nRows);
-        // at the Г end beside the vehicle corner the stair only climbs to the entrance (from the white
-        // block); above it the diagonal stair along the raking wall takes over (photo)
-        const w = wrapAt(seg), endG = w && (w.side < 0 ? f < 0.05 : f > 0.95);
+        const u = opt?.u ?? seg + f, [from, to] = entRows(h, nRows);
+        // A corner entrance can belong to a straight stand while occupying the preceding arc.
+        // Keep the legacy edge stair only for entrances without an explicit corner position.
+        const w = wrapAt(seg), endG = w && opt?.u == null && (w.side < 0 ? f < 0.05 : f > 0.95);
         if (h === 'T') { voms.push({ tier: ti, seg, u, hw: 2.4, from, to, height: h, tunnel: true }); continue; }   // players' tunnel: no stair
-        const fl = endG ? 0 : (opt && opt.flank) ?? FLANK_W;   // narrow bare flights on both sides of EVERY entrance mouth (not the end one on the white block)
-        stairs.push(endG ? { tier: ti, seg, u, minRow: G_WRAP.frontRows, maxRow: to + 1 } : { tier: ti, seg, u, ...fp, ...(opt && opt.minRow != null ? { minRow: opt.minRow, maxRow: 999 } : {}) });
-        voms.push({ tier: ti, seg, u, hw: 1.3, from, to, height: h, flank: fl });
+        const fl = endG ? 0 : (opt && opt.flank) ?? FLANK_W;
+        const entryStair = endG ? { tier: ti, seg, u, minRow: w.frontRows, maxRow: to + 1 } : { tier: ti, seg, u, ...fp,
+          ...(opt && opt.minRow != null ? { minRow: opt.minRow, maxRow: 999 } : {}),
+          ...(opt?.stairsAbove === false ? { minRow: opt.minRow ?? st.frontPlatform ?? 0, maxRow: from - 1 } : {}) };
+        // A portal level with the terrace needs no central flight at all.
+        if (entryStair.maxRow == null || entryStair.minRow <= entryStair.maxRow) stairs.push(entryStair);
+        voms.push({ tier: ti, seg, u, hw: 1.3, from, to, height: h, flank: fl, seatClearance: opt?.seatClearance ?? 0 });
         if (fl) for (const sd of [-1, 1]) flanks.push({ tier: ti, seg, u, side: sd, off: sd * (1.3 + 0.3 + fl / 2), hw: fl / 2, from, to: to + 1 });
       }
       continue;
@@ -163,6 +168,7 @@ export function generateLayout() {
       const stairAt = u => stairs.some(a => a.tier === ti && Math.abs(a.u - u) < 1e-6 || a.tier === ti && Math.abs(a.u - u + 8) < 1e-6);
       const cuts = [{ u: seg, hw: isOpenSeg(seg - 1) ? 0.45 : stairAt(seg) ? AISLE_HW : 0.02 },
                     { u: seg + 1, hw: isOpenSeg(seg + 1) ? 0.45 : stairAt((seg + 1) % 8) ? AISLE_HW : 0.02 }];
+      for (const cut of cuts) if (cut.u === HOME_FENCE.u) cut.hw = Math.max(cut.hw, HOME_FENCE.clearance);
       for (const a of stairs) if (a.tier === ti && a.u > seg + 1e-6 && a.u < seg + 1 - 1e-6) cuts.push({ u: a.u, hw: AISLE_HW, minRow: a.minRow, maxRow: a.maxRow });
 
       cuts.sort((p, q) => p.u - q.u);
@@ -171,18 +177,28 @@ export function generateLayout() {
         if (ri === lay.crossRow) continue;
         if (seg === A_SEG && ri >= A_ROWS) continue;       // main stand: VIP levels above row 14
         const row = t.rows[ri], d = row.d + row.T * 0.55, SL = segLen(seg, d);
-        const myVoms = voms.filter(v => v.tier === ti && v.seg === seg && ri >= v.from && ri <= v.to);
+        // The recessed portals' rear lintel occupies one more row; keep seats off that landing.
+        const myVoms = voms.filter(v => v.tier === ti && v.seg === seg && ri >= v.from &&
+          ri <= v.to + (v.tunnel ? 0 : 1));
         let rc = cuts.filter(a => !(a.maxRow != null && (ri > a.maxRow || ri < a.minRow)));
         let cornerUs = [];
-        if (wrapSeg && ri < G_WRAP.frontRows) {            // front rows stop at the white block
-          if (wrap.side < 0) { const u0 = seg + G_WRAP.frontS / SL; rc = [{ u: u0, hw: 0.3 }, ...rc.filter(a => a.u > u0 + 1e-6)]; }
-          else { const u1 = seg + 1 - G_WRAP.frontS / SL; rc = [...rc.filter(a => a.u < u1 - 1e-6), { u: u1, hw: 0.3 }]; }
-        } else if (wrapSeg && wrapEd(row.d) - G_WRAP.wall - G_WRAP.aisle > 0.55) {   // upper rows run on into the corner
+        if (wrapSeg && ri < wrap.frontRows) {            // front rows stop at the white block
+          if (wrap.side < 0) { const u0 = seg + wrap.frontS / SL; rc = [{ u: u0, hw: 0.3 }, ...rc.filter(a => a.u > u0 + 1e-6)]; }
+          else { const u1 = seg + 1 - wrap.frontS / SL; rc = [...rc.filter(a => a.u < u1 - 1e-6), { u: u1, hw: 0.3 }]; }
+        } else if (wrapSeg && wrapEd(row.d, wrap) - wrap.wall - wrap.aisle > 0.55) {   // upper rows run on into the corner
           if (wrap.side < 0) rc = [{ ...rc[0], hw: 0.25 }, ...rc.slice(1)];
           else rc = [...rc.slice(0, -1), { ...rc[rc.length - 1], hw: 0.25 }];
-          const cs = (seg + (wrap.side < 0 ? 7 : 1)) % 8, SLc = segLen(cs, d), e = wrapEd(row.d) - G_WRAP.wall - G_WRAP.aisle + 0.3, n = Math.floor((e - 0.3 - 0.25) / SEAT_P);
+          const cs = (seg + (wrap.side < 0 ? 7 : 1)) % 8, SLc = segLen(cs, d);
+          const e = wrapEd(wrap.straightCut ? d : row.d, wrap) - wrap.wall - wrap.aisle + 0.3, n = Math.floor((e - 0.3 - 0.25) / SEAT_P);
           const U0 = wrap.side < 0 ? seg + 8 : seg + 1;
           for (let j = 0; j < n; j++) cornerUs.push(U0 + wrap.side * (0.25 + (e - 0.55 - n * SEAT_P) / 2 + SEAT_P / 2 + j * SEAT_P) / SLc);
+          // The corner's own portal and radial aisle cut through the return as well as its seats.
+          cornerUs = cornerUs.filter(u =>
+            !stairs.some(a => a.tier === ti && Math.floor(a.u) === cs &&
+              (a.minRow == null || ri >= a.minRow) && (a.maxRow == null || ri <= a.maxRow) && Math.abs(u - a.u) * SLc < AISLE_HW + SEAT_P / 2) &&
+            !myVoms.some(v => Math.floor(v.u) === cs && Math.abs(u - v.u) * SLc < v.hw + 0.3 + SEAT_P / 2) &&
+            !flanks.some(f => f.seg === seg && Math.floor(f.u) === cs && ri >= f.from && ri <= f.to &&
+              Math.abs((u - f.u) * SLc - f.off) < f.hw + SEAT_P / 2));
           cornerUs.sort((p, q) => p - q);
         }
         const pushCorner = () => {
@@ -202,7 +218,7 @@ export function generateLayout() {
           const start = a0.hw + (Lr - a0.hw - a1.hw - n * SEAT_P) / 2 + SEAT_P / 2;
           for (let j = 0; j < n; j++) {
             const u = a0.u + (start + j * SEAT_P) / SL;
-            if (myVoms.some(v => Math.abs(u - v.u) * SL < v.hw + 0.3)) continue;   // entrance opening
+            if (myVoms.some(v => Math.abs(u - v.u) * SL < v.hw + 0.3 + (v.seatClearance ?? 0))) continue;   // opening and cheek clearance
             const blk = segBlocks[blockIndex(seg, u - seg)];
             if (st.frontPlatform && ri < st.frontPlatform) continue;                       // the corner's front terrace
             if (flanks.some(f => f.seg === seg && ri >= f.from && ri <= f.to && Math.abs((u - f.u) * SL - f.off) < f.hw + 0.25)) continue;   // the bare flights beside the entrance
@@ -251,7 +267,7 @@ export function inWrap(u, d) {
     const cs = (w.seg + (w.side < 0 ? 7 : 1)) % 8;
     if (Math.floor(u) !== cs) continue;
     const e = w.side < 0 ? (cs + 1 - u) : (u - cs);              // fraction of the corner from the stand's end
-    if (e * segLen(cs, d) < wrapEd(d)) return w;
+    if (e * segLen(cs, d) < wrapEd(d, w)) return w;
   }
   return null;
 }
@@ -272,7 +288,12 @@ export function rowAtD(d) {
 // height of the solid bowl (+ seat envelope) at depth d
 export function pickHeight(d, u = 0) {
   if (d < TIERS[0].d0) return d < 0 ? -1 : TIERS[0].y0 - 0.3;
-  if (inWrap(u, d)) { const r = rowAtD(d); return r ? TIERS[0].rows[r.ri].y + SEAT_TOP : TIERS[0].yEnd; }                     // Г's rows wrapped into the corner
+  const corner = inWrap(u, d);
+  if (corner) {
+    const r = rowAtD(d);
+    if (r && r.ri < corner.frontRows) return TIERS[0].rows[corner.frontRows - 1].y;
+    return r ? TIERS[0].rows[r.ri].y + SEAT_TOP : TIERS[0].yEnd;
+  }
   if (isOpenSeg(Math.floor(((u % 8) + 8) % 8))) return d < N_BACK ? 0.02 : BOWL_TOP;   // open corner: floor, back wall
   if (isA(u) && d >= TIERS[0].rows[A_ROWS].d) {      // main stand above its lower seating
     const [L1, L2] = VIP_LEVELS;

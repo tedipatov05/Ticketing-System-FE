@@ -9,9 +9,9 @@
 
 import * as THREE from 'three';
 import {
-  PL, PW, BHL, BHW, BCR, T1, BOWL_TOP, BOWL_DEPTH, COL,
-  SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, VIP_LEVELS, isOpenSeg, STANDS,
-  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, OPEN_BACK_N,
+  PL, PW, BHL, BHW, BCR, T1, BOWL_TOP, BOWL_DEPTH, COL, DUGOUT, DUGOUT_FRONT_Z, PLAYER_TUNNEL,
+  SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, VIP_LEVELS, VIP_SEATS_PER_ROW, VIP_SEAT_ROWS, isOpenSeg, STANDS,
+  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF_LIFT, OPEN_BACK_N,
 } from './config.js';
 import { ovalPt, segLen, skyboxes } from './layout.js';
 import { sweep, path, rrS, ring, beamMatrix, uSamples } from './geometry.js';
@@ -68,10 +68,291 @@ function canvasTex(w, h, draw) {
   return t;
 }
 
+// Match-day artwork from the reference, displayed on physical LED cabinets.
+const RIBBON_ASPECT = 8;
+const RIBBON = { d: N_BACK - 0.06, bottom: BOWL_TOP - 1.5, height: 2.45, depth: 0.32 };
+function matchDisplayMaterial(scoreboard = false) {
+  const crest = crestTex().image;
+  const texture = canvasTex(scoreboard ? 1600 : 2048, scoreboard ? 1000 : 256, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#970a24'); bg.addColorStop(0.5, '#e22136'); bg.addColorStop(1, '#950b22');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    for (let i = -1; i < 7; i++) {
+      g.fillStyle = i % 2 ? 'rgba(55,0,15,.13)' : 'rgba(255,120,130,.07)';
+      g.beginPath(); g.moveTo(i * w / 5, 0); g.lineTo((i + 1) * w / 5, 0);
+      g.lineTo((i + 0.2) * w / 5, h); g.lineTo((i - 0.8) * w / 5, h); g.closePath(); g.fill();
+    }
+    if (scoreboard) {
+      g.drawImage(crest, 55, 165, 415, 415); g.drawImage(crest, w - 470, 165, 415, 415);
+      // Two separate dark number panels and the white full-time clock, as photographed.
+      for (const [x, digit] of [[w / 2 - 294, '3'], [w / 2 + 36, '0']]) {
+        g.fillStyle = '#b09877'; g.fillRect(x - 6, 267, 264, 353);
+        g.fillStyle = '#24262a'; g.fillRect(x, 273, 252, 341);
+        g.fillStyle = '#f7f7f3'; g.font = '900 318px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(digit, x + 126, 461);
+      }
+      g.fillStyle = '#e1c093'; g.fillRect(w / 2 - 10, 405, 20, 24); g.fillRect(w / 2 - 10, 458, 20, 24);
+      g.fillStyle = '#b69353'; g.fillRect(w / 2 - 202, 677, 404, 32);
+      g.fillStyle = '#f8f4ef'; g.fillRect(w / 2 - 223, 724, 446, 154);
+      g.fillStyle = '#a50d29'; g.font = '900 135px Arial, sans-serif'; g.fillText('90:00', w / 2, 808);
+      g.fillStyle = '#d4b24e'; g.beginPath(); g.moveTo(w / 2 - 49, 64); g.lineTo(w / 2 + 49, 64);
+      g.lineTo(w / 2 + 45, 154); g.lineTo(w / 2, 181); g.lineTo(w / 2 - 45, 154); g.closePath(); g.fill();
+      g.fillStyle = '#20272b'; g.fillRect(w / 2 - 40, 72, 80, 65);
+      g.fillStyle = '#f1d171'; g.font = 'bold 22px Arial'; g.fillText('ЛИГА', w / 2, 105);
+    } else {
+      g.fillStyle = 'rgba(255,237,239,.85)'; g.fillRect(0, 13, w, 4); g.fillRect(0, h - 17, w, 4);
+      g.drawImage(crest, 110, 13, 230, 230);
+      g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '900 148px Arial, sans-serif';
+      g.fillStyle = '#60071c'; g.fillText('ЦСКА СОФИЯ', 391, 145, 1210);
+      g.fillStyle = '#ffffff'; g.fillText('ЦСКА СОФИЯ', 384, 137, 1210);
+      for (const [x, y, length] of [[1650, 60, 350], [1730, 75, 318], [1600, 182, 340], [1700, 198, 348], [0, 85, 88]]) {
+        g.fillStyle = 'rgba(255,232,235,.7)'; g.fillRect(x, y, length, 4);
+      }
+    }
+    // Subtle diode pattern: the graphics remain legible once the texture is mipmapped.
+    g.fillStyle = 'rgba(0,0,0,.045)';
+    for (let y = 1; y < h; y += 4) for (let x = 1; x < w; x += 4) g.fillRect(x, y, 1, 1);
+  });
+  texture.name = scoreboard ? 'CSKA 3:0 at 90:00' : 'ЦСКА СОФИЯ ribbon artwork';
+  texture.wrapS = scoreboard ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+}
+function buildLedRibbon() {
+  const group = new THREE.Group(); group.name = 'Stadium LED ribbon';
+  const face = matchDisplayMaterial(), casing = std(0x202328, 0.76, 0.2);
+  const aluminium = std(0xa9afb5, 0.42, 0.7), c = lin(0xffffff), M = new THREE.Matrix4();
+  const [L1, L2] = VIP_LEVELS;
+  const runs = [
+    { d: RIBBON.d, bottom: RIBBON.bottom, height: RIBBON.height, us: uSamples(64, A_SEG + 1, 7) },
+    // On А the cabinets fit the slab fascia below the upper balcony's seats.
+    { d: L2.front - 0.05, bottom: L1.ceil + 0.04, height: L2.floor - L1.ceil - 0.08, us: uSamples(64, A_SEG, 1) },
+  ];
+  for (const run of runs) {
+    const { d, bottom: y0, height, us } = run, y1 = y0 + height, depth = RIBBON.depth;
+    const shell = new THREE.Mesh(sweep(path([[d, y1], [d + depth, y1], [d + depth, y0], [d, y0]], c), { us }), casing);
+    shell.name = 'Ribbon cabinet'; shell.castShadow = shell.receiveShadow = true; group.add(shell);
+    const faceD = d - 0.012;
+    const geo = sweep(path([[faceD, y0 + 0.04], [faceD, y1 - 0.04]], c), { us, uv: true });
+    // Measure UVs on the actual outer curve. Inner-bowl lengths stretched the old graphics at every corner.
+    const uv = geo.attributes.uv, repeatWidth = (height - 0.08) * RIBBON_ASPECT; let length = 0;
+    for (let k = 0; k < us.length; k++) {
+      if (k) { const a = ovalPt(us[k - 1], faceD), b = ovalPt(us[k], faceD); length += Math.hypot(b.x - a.x, b.z - a.z); }
+      uv.setXY(k * 2, length / repeatWidth, 0); uv.setXY(k * 2 + 1, length / repeatWidth, 1);
+    }
+    const screen = new THREE.Mesh(geo, face); screen.name = 'Ribbon LED face'; screen.receiveShadow = true;
+    screen.userData = { depth: d, height, length, repeatWidth }; group.add(screen);
+    for (const y of [y0, y1]) {
+      const trim = new THREE.Mesh(sweep(path([[d - 0.035, y - 0.035], [d - 0.035, y + 0.035], [d + depth, y + 0.035]], c), { us }), aluminium);
+      trim.name = 'Ribbon aluminium trim'; group.add(trim);
+    }
+    for (const u of [us[0], us[us.length - 1]]) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.065, height + 0.07, depth + 0.035), aluminium);
+      orient(M, u, d + depth / 2 - 0.0175, y0 + height / 2, 1, 1, 1).decompose(cap.position, cap.quaternion, cap.scale); group.add(cap);
+    }
+    // Cabinet joints and short rear brackets follow the curve, without large frames across the display face.
+    const joints = [], supports = [];
+    for (let seg = Math.floor(us[0]); seg < us[us.length - 1]; seg++) {
+      const count = Math.max(1, Math.round(segLen(seg % 8, d) / 1.28));
+      for (let k = 0; k < count; k++) {
+        const u = seg + k / count; joints.push(u);
+        if (k % 4 === 0) supports.push(u);
+      }
+    }
+    const seams = new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, height - 0.08, 0.008), casing, joints.length);
+    seams.name = 'Ribbon cabinet joints';
+    joints.forEach((u, i) => seams.setMatrixAt(i, orient(M, u, d - 0.018, y0 + height / 2, 1, 1, 1)));
+    const brackets = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.12, 1.45), aluminium, supports.length * 2);
+    brackets.name = 'Ribbon mounting brackets';
+    supports.forEach((u, i) => [y0 + 0.24, y1 - 0.24].forEach((y, j) => brackets.setMatrixAt(i * 2 + j, orient(M, u, d + depth + 0.7, y, 1, 1, 1))));
+    // The brackets bolt to continuous rear rails, which meet the facade columns.
+    const rearD = d + depth + 1.4;
+    for (const y of [y0 + 0.24, y1 - 0.24]) {
+      const rail = new THREE.Mesh(sweep(path([[rearD - 0.08, y - 0.06], [rearD - 0.08, y + 0.06],
+        [rearD + 0.08, y + 0.06], [rearD + 0.08, y - 0.06], [rearD - 0.08, y - 0.06]], c), { us }), casing);
+      rail.name = 'Ribbon rear mounting rail'; rail.castShadow = true; group.add(rail);
+    }
+    seams.instanceMatrix.needsUpdate = brackets.instanceMatrix.needsUpdate = true;
+    brackets.castShadow = true; group.add(seams, brackets);
+  }
+  return group;
+}
+
+// The substitutes sit in a sunken bay under row one, not under a tall pitch-side canopy.
+function buildDugouts() {
+  const group = new THREE.Group(); group.name = 'Recessed reserve benches';
+  const { bays, seatRuns, floorY, slabTop, slabThickness, backZ, coverFrontZ, floorFrontZ, stepDepth, steps } = DUGOUT;
+  const concrete = std(0xd2d2ce, 0.88), fascia = std(0xbfc2c4, 0.65, 0.15);
+  const soffit = std(0x64212a, 0.86), silver = std(0xb8bec1, 0.42, 0.65);
+  const red = std(0xb50824, 0.65), cushion = std(0xce1230, 0.78);
+  const turfTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#347039'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14000; i++) {
+      const x = (i * 73.31) % w, y = (i * 29.73) % h;
+      g.fillStyle = i % 2 ? 'rgba(132,157,81,.18)' : 'rgba(13,44,22,.17)';
+      g.fillRect(x, y, 1, 2);
+    }
+  });
+  turfTex.wrapS = turfTex.wrapT = THREE.RepeatWrapping;
+  const turf = std(0xffffff, 1, 0, { map: turfTex });
+  const box = (parent, name, x, y, z, w, h, d, material) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    if (material === turf) {
+      // Metre-based mapping keeps the turf grain the same size on floors and stair risers.
+      const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x) * 2,
+        (Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) + z : p.getY(i) + y) * 2);
+    }
+    const mesh = new THREE.Mesh(geo, material); mesh.name = name; mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
+  };
+  // Rounded racing-seat silhouette, with a separate padded centre and raised side bolsters.
+  const outline = new THREE.Shape();
+  outline.moveTo(-0.22, 0.38); outline.lineTo(-0.25, 0.81);
+  outline.quadraticCurveTo(-0.35, 1.08, -0.28, 1.15); outline.lineTo(-0.19, 1.2);
+  outline.lineTo(-0.17, 1.36); outline.quadraticCurveTo(0, 1.46, 0.17, 1.36);
+  outline.lineTo(0.19, 1.2); outline.lineTo(0.28, 1.15);
+  outline.quadraticCurveTo(0.35, 1.08, 0.25, 0.81); outline.lineTo(0.22, 0.38); outline.closePath();
+  const back = new THREE.ExtrudeGeometry(outline, { depth: 0.11, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2, curveSegments: 5 })
+    .rotateX(-0.1).translate(0, 0, -0.16);
+  const padded = (w, h, d) => new THREE.ExtrudeGeometry(rrS(w / 2, h / 2, Math.min(0.06, w / 2 - 0.003, h / 2 - 0.003)),
+    { depth: d, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2, curveSegments: 4 });
+  const pan = padded(0.51, 0.54, 0.085).rotateX(-Math.PI / 2).translate(0, 0.36, 0.1);
+  const centre = padded(0.32, 0.59, 0.045).translate(0, 0.79, 0.116).rotateX(-0.1).translate(0, 0, -0.16);
+  const bolsters = [-1, 1].map(s => padded(0.08, 0.62, 0.09)
+    .rotateZ(s * 0.09).translate(s * 0.225, 0.77, 0.1).rotateX(-0.1).translate(0, 0, -0.16));
+  const armrests = [-1, 1].map(s => padded(0.065, 0.4, 0.065)
+    .rotateX(-Math.PI / 2).translate(s * 0.29, 0.57, 0.06));
+  const bases = [-1, 1].flatMap(s => [
+    new THREE.BoxGeometry(0.045, 0.32, 0.06).translate(s * 0.19, 0.18, -0.03),
+    new THREE.BoxGeometry(0.055, 0.04, 0.52).translate(s * 0.19, 0.04, 0.06),
+  ]);
+  const merged = parts => {
+    const attributes = { position: [], normal: [] };
+    for (const original of parts) {
+      const geo = original.index ? original.toNonIndexed() : original;
+      for (const key of Object.keys(attributes)) attributes[key].push(...geo.attributes[key].array);
+    }
+    const geo = new THREE.BufferGeometry();
+    for (const key of Object.keys(attributes)) geo.setAttribute(key, new THREE.Float32BufferAttribute(attributes[key], 3));
+    return geo;
+  };
+  const crest = new THREE.PlaneGeometry(0.105, 0.105).translate(0, 1.28, 0.133).rotateX(-0.1).translate(0, 0, -0.16);
+  const chairParts = [
+    ['Reserve bucket shells', merged([back, ...armrests]), red],
+    ['Reserve seat cushions', merged([pan, centre, ...bolsters]), cushion],
+    ['Reserve seat mounting frames', merged(bases), silver],
+    ['Reserve seat crests', crest, std(0xffffff, 0.9, 0, { map: crestTex(), transparent: true, depthWrite: false })],
+  ];
+  const count = seatRuns.reduce((n, run) => n + run.count, 0), M = new THREE.Matrix4();
+  for (const [name, geo, material] of chairParts) {
+    const mesh = new THREE.InstancedMesh(geo, material, count); mesh.name = name;
+    let index = 0;
+    for (const run of seatRuns) {
+      for (let i = 0; i < run.count; i++) {
+        const x = run.x0 + i * (run.x1 - run.x0) / (run.count - 1);
+        mesh.setMatrixAt(index++, M.makeTranslation(x, floorY, backZ + 0.43));
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+  }
+  for (const [x0, x1] of bays) {
+    const bay = new THREE.Group(); bay.name = 'Sunken bench bay'; group.add(bay);
+    const x = (x0 + x1) / 2, w = x1 - x0, underSlab = slabTop - slabThickness;
+    box(bay, 'Recessed turf floor', x, floorY - 0.08, (backZ + floorFrontZ) / 2, w, 0.16, floorFrontZ - backZ, turf);
+    box(bay, 'Dugout back wall', x, (floorY + underSlab) / 2, backZ - 0.06, w, underSlab - floorY, 0.12, concrete);
+    box(bay, 'Low bench overhang', x, slabTop - slabThickness / 2, (backZ + coverFrontZ) / 2, w, slabThickness, coverFrontZ - backZ, fascia);
+    box(bay, 'Burgundy bench soffit', x, underSlab - 0.008, (backZ + coverFrontZ) / 2, w - 0.08, 0.016, coverFrontZ - backZ - 0.06, soffit);
+    // A shallow folded metal nose and panel joints give the continuous ledge its reference profile.
+    box(bay, 'Bench canopy edge', x, slabTop - 0.02, coverFrontZ + 0.065, w + 0.08, 0.065, 0.16, fascia);
+    for (let joint = x0 + 1.3; joint < x1; joint += 1.3)
+      box(bay, 'Bench canopy panel joint', joint, slabTop + 0.002, (backZ + coverFrontZ) / 2, 0.008, 0.004, coverFrontZ - backZ, silver);
+    const rise = -floorY / steps;
+    for (let i = 0; i < steps; i++) {
+      const top = floorY + (i + 1) * rise, height = top - floorY + 0.12;
+      box(bay, 'Turf access step', x, top - height / 2, floorFrontZ + (i + 0.5) * stepDepth, w, height, stepDepth, turf);
+    }
+    for (const end of [x0, x1]) {
+      box(bay, 'Below-grade retaining wall', end, floorY / 2 - 0.06, (backZ + DUGOUT_FRONT_Z) / 2, 0.12, -floorY + 0.12, DUGOUT_FRONT_Z - backZ, concrete);
+      box(bay, 'Overhang end support', end, (floorY + underSlab) / 2, (backZ + coverFrontZ) / 2, 0.14, underSlab - floorY, coverFrontZ - backZ, concrete);
+    }
+    // White piers occupy the breaks between the team seats and the small staff group.
+    for (const pier of (x < 0 ? [-8.1] : [5.0, 7.6]))
+      box(bay, 'Bench support pier', pier, (floorY + underSlab) / 2, backZ + 0.25, 0.22, underSlab - floorY, 0.5, concrete);
+    // Keep the spectator rail at the stand edge, behind the projecting ledge.
+    const railZ = -(BHW + T1.d0), railTop = T1.y0 + 0.8;
+    for (const y of [T1.y0 + 0.4, railTop]) box(bay, 'Front-row slim rail', x, y, railZ, w, 0.035, 0.035, silver);
+    const posts = Math.ceil(w / 2);
+    for (let i = 0; i <= posts; i++) box(bay, 'Front-row rail post', x0 + i * w / posts, (slabTop + railTop) / 2, railZ, 0.035, railTop - slabTop, 0.035, silver);
+  }
+  // Dashed technical-area outlines are painted on the apron, with a clear route from each bench.
+  const markings = new THREE.Group(); markings.name = 'Technical area markings'; group.add(markings);
+  const white = lam(0xf4f4ed), yPaint = 0.032;
+  const dashed = (x0, z0, x1, z1) => {
+    const length = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / length, dz = (z1 - z0) / length;
+    for (let d = 0; d < length; d += 0.64) {
+      const size = Math.min(0.32, length - d);
+      const dash = box(markings, 'Technical-area painted dash', x0 + dx * (d + size / 2), yPaint, z0 + dz * (d + size / 2), 0.09, 0.005, size, white);
+      dash.rotation.y = Math.atan2(dx, dz); dash.castShadow = false;
+    }
+  };
+  for (const [x0, x1] of bays) {
+    const left = x0 - DUGOUT.technicalMargin, right = x1 + DUGOUT.technicalMargin, front = DUGOUT.technicalFrontZ;
+    dashed(left, coverFrontZ, left, front); dashed(left, front, right, front); dashed(right, front, right, coverFrontZ);
+  }
+  return group;
+}
+
+// Red retractable fabric tunnel on the halfway line; both ends remain open.
+function buildPlayerTunnelCover() {
+  const group = new THREE.Group(); group.name = 'Players retractable tunnel';
+  const { halfWidth: w, backZ, frontZ, eaveY, ridgeY } = PLAYER_TUNNEL;
+  const red = std(0xbe1029, 0.86, 0, { side: THREE.DoubleSide });
+  const frame = std(0xc5c8ca, 0.48, 0.55), ribMat = std(0xdb3544, 0.76);
+  const section = [[-w, 0.08], [-w, eaveY], [-w + 0.22, ridgeY - 0.08],
+    [-0.7, ridgeY], [0.7, ridgeY], [w - 0.22, ridgeY - 0.08], [w, eaveY], [w, 0.08]];
+  const positions = [], indices = [];
+  for (const [x, y] of section) positions.push(x, y, backZ, x, y, frontZ);
+  for (let i = 0; i < section.length - 1; i++) { const n = i * 2; indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
+  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  const fabric = new THREE.Mesh(geometry, red); fabric.name = 'Red tunnel fabric'; fabric.castShadow = fabric.receiveShadow = true; group.add(fabric);
+  const M = new THREE.Matrix4(), segments = Math.ceil((frontZ - backZ) / 0.7);
+  for (let i = 0; i <= segments; i++) {
+    const z = backZ + (frontZ - backZ) * i / segments;
+    for (let j = 0; j < section.length - 1; j++) {
+      const [x0, y0] = section[j], [x1, y1] = section[j + 1];
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), i === segments ? frame : ribMat);
+      beamMatrix(new THREE.Vector3(x0, y0, z), new THREE.Vector3(x1, y1, z), 0.045, 0.045, M).decompose(rib.position, rib.quaternion, rib.scale);
+      rib.name = 'Tunnel folding hoop'; rib.castShadow = true; group.add(rib);
+    }
+  }
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), std(0xffffff, 0.9, 0, { map: crestTex(), transparent: true, depthWrite: false }));
+  logo.name = 'Tunnel roof crest'; logo.rotation.x = -Math.PI / 2; logo.position.set(0, ridgeY + 0.012, (backZ + frontZ) / 2); group.add(logo);
+  const title = canvasTex(512, 96, (g, width, height) => {
+    g.fillStyle = '#ba1127'; g.fillRect(0, 0, width, height);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 48px Arial'; g.fillText('ЦСКА', width / 2, height / 2);
+  });
+  const valance = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, 0.23), std(0xffffff, 0.86, 0, { map: title, side: THREE.DoubleSide }));
+  valance.name = 'Tunnel front valance'; valance.position.set(0, eaveY - 0.08, frontZ + 0.026); group.add(valance);
+  return group;
+}
+
 // ─── PITCH ───────────────────────────────────────────────────────────────────
 export function buildPitch(scene) {
   // grass apron from the pitch out to the lower-tier wall
-  const apron = new THREE.Mesh(new THREE.ShapeGeometry(rrS(BHL + T1.d0 + 0.05, BHW + T1.d0 + 0.05, BCR + T1.d0 + 0.05), 24).rotateX(-Math.PI / 2),
+  const apronEdge = BHW + T1.d0 + 0.05;
+  const outline = rrS(BHL + T1.d0 + 0.05, apronEdge, BCR + T1.d0 + 0.05).getPoints(24), contour = [];
+  // These recesses meet the apron boundary: notch the outline instead of leaving a strip behind a hole.
+  outline.forEach((p, i) => {
+    contour.push(p); const q = outline[(i + 1) % outline.length];
+    if (Math.abs(p.y - apronEdge) < 1e-6 && Math.abs(q.y - apronEdge) < 1e-6 && p.x - q.x > 1) {
+      for (const [x0, x1] of [...DUGOUT.bays].reverse()) contour.push(
+        new THREE.Vector2(x1, apronEdge), new THREE.Vector2(x1, -DUGOUT_FRONT_Z),
+        new THREE.Vector2(x0, -DUGOUT_FRONT_Z), new THREE.Vector2(x0, apronEdge));
+    }
+  });
+  const apronShape = new THREE.Shape(contour);
+  const apron = new THREE.Mesh(new THREE.ShapeGeometry(apronShape, 24).rotateX(-Math.PI / 2),
     lam(0x2a7d30));
   apron.position.y = 0.005; apron.receiveShadow = true; scene.add(apron);
 
@@ -117,11 +398,15 @@ export function buildPitch(scene) {
     g.fillText('★ ЦСКА СОФИЯ', 30, h / 2 + 2); g.fillText('★ ЦСКА 1948', 560, h / 2 + 2);
   });
   ad.wrapS = THREE.RepeatWrapping;
-  const boards = [[0, -(PW / 2 + 4.2), PL + 6, 0], [0, PW / 2 + 4.2, PL + 6, Math.PI], [PL / 2 + 4.5, 0, PW + 4, -Math.PI / 2], [-(PL / 2 + 4.5), 0, PW + 4, Math.PI / 2]];
+  // Sector А has open technical areas, so its advertising stops outside the benches and tunnel.
+  const end = (PL + 6) / 2, clear = DUGOUT.bays[1][1] + DUGOUT.technicalMargin + 1;
+  // The photographed Г / А corner has exposed white pitch walls and access stairs.
+  const boards = [[-(end + clear) / 2, -(PW / 2 + 4.2), end - clear, 0],
+    [0, PW / 2 + 4.2, PL + 6, Math.PI], [PL / 2 + 4.5, 21.5, 29, -Math.PI / 2], [-(PL / 2 + 4.5), 0, PW + 4, Math.PI / 2]];
   for (const [x, z, len, ry] of boards) {
     const t = ad.clone(); t.needsUpdate = true; t.repeat.set(len / 26, 1);
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.2), [lam(0x222222), lam(0x222222), lam(0x222222), lam(0x222222), new THREE.MeshBasicMaterial({ map: t }), lam(0x222222)]);
-    m.position.set(x, 0.45, z); m.rotation.y = ry; m.castShadow = true; scene.add(m);
+    m.name = 'Pitch advertising board'; m.position.set(x, 0.45, z); m.rotation.y = ry; m.castShadow = true; scene.add(m);
   }
 
   // "ГОСТИ · AWAY" sign on the pitch wall in front of the away section (Б6–Б7)
@@ -133,42 +418,10 @@ export function buildPitch(scene) {
     m.position.set(p.x, T1.y0 * 0.55, p.z); m.quaternion.copy(q); scene.add(m);
   }
 
-  // team benches (photo "Substitutes' bench"): long rows of red-and-white leather seats under a white
-  // canopy, set against the front wall of the main stand, either side of the halfway line
-  {
-    const zW = -(BHW + T1.d0), seatsN = 48, white = std(0xf0eeea, 0.6), leather = std(0xc8102e, 0.35, 0.05), M2 = new THREE.Matrix4();
-    const bseat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.1, 0.55), leather, seatsN * 2);
-    let n = 0;
-    for (const sx of [-1, 1]) {
-      const x0 = sx * 4, x1 = sx * 30, cx = (x0 + x1) / 2, len = Math.abs(x1 - x0);   // close-up photo: ~4…30 m either side of the tunnel
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.2, 2.6), white); roof.position.set(cx, 2.25, zW + 1.25); roof.castShadow = true; scene.add(roof);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 2.25, 0.15), white); back.position.set(cx, 1.12, zW + 0.08); scene.add(back);
-      [x0, x1].forEach(x => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.25, 2.6), white); side.position.set(x, 1.12, zW + 1.25); scene.add(side); });
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 2.4), std(0x6f6b66, 0.9)); floor.position.set(cx, 0.04, zW + 1.25); scene.add(floor);
-      for (let k = 0; k < seatsN; k++) {
-        const x = x0 + sx * (0.5 + k * (len - 1) / (seatsN - 1));
-        bseat.setMatrixAt(n++, M2.makeTranslation(x, 0.55, zW + 0.7));
-      }
-    }
-    bseat.instanceMatrix.needsUpdate = true; bseat.castShadow = true; scene.add(bseat);
-  }
+  scene.add(buildDugouts());
+  scene.add(buildPlayerTunnelCover());
 
-  // the LED ribbon all round the bowl, on the closed band where there are no skyboxes
-  const rib = canvasTex(1024, 96, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#7a0a18'); gr.addColorStop(0.5, '#d0142e'); gr.addColorStop(1, '#7a0a18');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffffff18'; for (let x = 0; x < w; x += 5) g.fillRect(x, 0, 1, h);
-    g.fillStyle = '#fff'; g.font = '900 54px Arial Black, Arial, sans-serif'; g.textBaseline = 'middle';
-    g.fillText('ЦСКА  ★  1948', 40, h / 2 + 3); g.fillText('ЧЕРВЕНАТА АРМИЯ', 520, h / 2 + 3);
-  });
-  rib.wrapS = THREE.RepeatWrapping;
-  const ribMat = new THREE.MeshBasicMaterial({ map: rib });
-  const rw = (d, y0, y1, us) => scene.add(new THREE.Mesh(sweep(path([[d, y0], [d, y1]], lin(0xffffff)).map(e => ({ ...e, uvScale: 22 })), { us, uv: true }), ribMat));
-  // the ~400 m LED ribbon round the whole bowl (real photos): along the top of every seated stand
-  // and the vehicle corners, right under the roof edge; on the main stand it runs on the second slab
-  rw(N_BACK - 0.06, BOWL_TOP - 1.6, BOWL_TOP - 0.1, uSamples(28, A_SEG + 1, 7));
-  const [L1, L2] = VIP_LEVELS;
-  rw(L2.front - 0.05, L1.ceil + 0.1, L2.floor + 0.9, uSamples(28, A_SEG, 1));      // main stand: on the second slab
+  scene.add(buildLedRibbon());
 }
 
 // ─── FACADE (graphite louvre band, glass curtain wall / open colonnade) ─────────────
@@ -463,7 +716,7 @@ export function buildRoof(scene) {
   grp.add(new THREE.Mesh(sweep(path([[ROOF_DI - 0.32, ROOF_YI - 0.25], [ROOF_DI - 0.32, ROOF_YI + 0.05]], lin(COL.roofTruss))), new THREE.MeshBasicMaterial({ vertexColors: true })));
   // the red steel lattice along the back of the roof, seen from inside above the stands
   {
-    const dL = D + 2.4, y0 = BOWL_TOP + 0.5, y1 = ROOF_YO - 0.9, cR = lin(COL.roofTruss);
+    const dL = D + 2.4, y0 = BOWL_TOP + 2.9, y1 = ROOF_YO - 0.9, cR = lin(COL.roofTruss);
     for (const y of [y0, y1]) grp.add(new THREE.Mesh(sweep(path([[dL, y - 0.2], [dL, y + 0.2], [dL + 0.3, y + 0.2]], cR), { us: uSamples(28, OPEN_BACK_N, 8 - OPEN_BACK_N) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4 })));
     const du = evenUs(dL, 2.6).filter(u => u >= OPEN_BACK_N), lb = [];   // not over Г / В: open back (photos)
     du.forEach((u, i) => { const n = du[(i + 1) % du.length]; if (Math.abs(n - u) > 0.5) return; lb.push([V3(u, dL, i % 2 ? y0 : y1), V3(n, dL, i % 2 ? y1 : y0)]); });
@@ -579,7 +832,7 @@ export function buildRoof(scene) {
 // ─── SKYBOXES (sector А: two floors of open glazed lounges, 10 boxes each) ─────────
 // No walls between the boxes (photos): one continuous lounge per floor behind the glass,
 // warm vertical light strips every few metres, TVs hanging inside, and in front of the
-// glass one outdoor row of 8 padded armchairs per box behind the slab balustrade.
+// glass: two stepped rows on the lower balcony, one on the upper balcony.
 export function buildSkyboxes(scene) {
   const boxes = skyboxes();
   const M = new THREE.Matrix4();
@@ -601,24 +854,35 @@ export function buildSkyboxes(scene) {
   boxes.forEach((b, i) => [-0.25, 0.25].forEach((f, j) => tvs.setMatrixAt(i * 2 + j, orient(M, b.u + f * (b.u1 - b.u0), b.L.glass + 0.9, b.L.ceil - 0.65, 1, 1, 1))));
   tvs.instanceMatrix.needsUpdate = true; scene.add(tvs);
 
-  // armchairs: one row of 8 per box on the outdoor row of its floor
+  // The lower hospitality balcony has a raised second row, as in the frontal reference.
   const chairs = [], rnd = makeRnd(4242);
   boxes.forEach(b => {
-    const w = segLen(b.seg, b.L.front) * (b.u1 - b.u0), gap = Math.min(1.15, w / 8.6);
-    for (let k = 0; k < 8; k++) {
-      const along = (k - 3.5) * gap;
-      chairs.push({ box: b.id, lv: b.lv, num: k + 1, u: b.u + (along / w) * (b.u1 - b.u0), d: b.L.front + 1.15, y: b.L.floor, taken: rnd() < VIP_TAKEN });
+    const w = segLen(b.seg, b.L.front) * (b.u1 - b.u0), gap = (w - 1.35) / VIP_SEATS_PER_ROW, rows = VIP_SEAT_ROWS[b.lv];
+    for (let row = 0; row < rows; row++) for (let k = 0; k < VIP_SEATS_PER_ROW; k++) {
+      const along = (k - (VIP_SEATS_PER_ROW - 1) / 2) * gap;
+      chairs.push({ box: b.id, lv: b.lv, row: row + 1, num: row * VIP_SEATS_PER_ROW + k + 1,
+        u: b.u + (along / w) * (b.u1 - b.u0), d: b.L.front + (rows === 1 ? 1.1 : 0.65 + row * 1.05),
+        y: b.L.floor + row * 0.34, taken: rnd() < VIP_TAKEN });
+    }
+    if (rows > 1) {
+      const terrace = new THREE.Mesh(new THREE.BoxGeometry(w - 1.2, 0.34, 1.02), std(0xbcc1c3, 0.86));
+      orient(M, b.u, b.L.front + 1.69, b.L.floor + 0.17, 1, 1, 1).decompose(terrace.position, terrace.quaternion, terrace.scale);
+      terrace.name = 'Hospitality raised rear row'; terrace.castShadow = terrace.receiveShadow = true; scene.add(terrace);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.17, 0.42), std(0xcbd0d1, 0.86));
+      orient(M, b.u0, b.L.front + 1.4, b.L.floor + 0.085, 1, 1, 1).decompose(step.position, step.quaternion, step.scale);
+      step.name = 'Hospitality aisle step'; step.receiveShadow = true; scene.add(step);
     }
   });
-  const g = chairGeometry();
+  const g = chairGeometry().scale(0.8, 1, 0.9);
   const chairMesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.05 }), chairs.length);
+  chairMesh.name = 'Hospitality armchairs';
   const free = lin(COL.leather), taken = lin(COL.chairTaken);
-  const base = i => chairs[i].taken ? taken : free;
+  const base = (i, availability = true) => availability && chairs[i].taken ? taken : free;
   chairs.forEach((c, i) => {
     const p = ovalPt(c.u, c.d);
     const q = new THREE.Quaternion().setFromAxisAngle(UPV, Math.atan2(-p.nx, -p.nz));
     chairMesh.setMatrixAt(i, M.compose(new THREE.Vector3(p.x, c.y, p.z), q, new THREE.Vector3(1, 1, 1)));
-    chairMesh.setColorAt(i, base(i));
+    chairMesh.setColorAt(i, base(i, false));
   });
   chairMesh.instanceMatrix.needsUpdate = true; chairMesh.instanceColor.needsUpdate = true;
   chairMesh.castShadow = true;
@@ -669,33 +933,72 @@ export function buildConcourseSigns(scene, L) {
   }
 }
 
-// ─── VIDEO BOARDS (two, in opposite corners, hung from the roof) ──────────────────
+// ─── VIDEO BOARDS (two corner displays suspended from the roof) ─────────────────
+// Suspended match displays just ahead of the ribbon; Г's board sits above exit 22's upper aisle.
 export function buildScoreboard(parent) {
-  let scene = parent;
-  const tex = canvasTex(1024, 432, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#0d0e12'); gr.addColorStop(1, '#2a0a10');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffffff14'; for (let x = 0; x < w; x += 6) g.fillRect(x, 0, 1, h);
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#c8102e'; g.fillRect(60, 120, 330, 170); g.fillStyle = '#fff'; g.font = '900 96px Arial Black, Arial, sans-serif'; g.fillText('ЦСКА', 225, 208);
-    g.font = '900 150px Arial Black, Arial, sans-serif'; g.fillText('0 : 0', 690, 210);
-    g.font = '700 40px Arial, sans-serif'; g.fillStyle = '#ffd0d4'; g.fillText('„БЪЛГАРСКА АРМИЯ" · PICK YOUR SEAT', w / 2, h - 50);
-  });
-  const M = new THREE.Matrix4(), frame = lam(0x111216);
-  const boards = new THREE.Group(); scene.add(boards);   // returned: hidden while a block / seat is being chosen
-  scene = boards;
-  for (const u of [3.12, 7.5]) {                    // photos: over the Б end of sector В (by the corner), and the А/Г corner
-    const d = 0.5, y = ROOF_YI - 5.2;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(13, 5.5, 0.9), [frame, frame, frame, frame, frame, new THREE.MeshBasicMaterial({ map: tex })]);
-    orient(M, u, d, y, 1, 1, 1).decompose(m.position, m.quaternion, m.scale);
-    m.castShadow = true; scene.add(m);
-    [-5, 5].forEach(off => {
-      const p = ovalPt(u, d), tx = p.nz, tz = -p.nx;
-      const a = new THREE.Vector3(p.x + tx * off, y + 2.75, p.z + tz * off);
-      const b = new THREE.Vector3(p.x + tx * off, ROOF_YI - 0.8, p.z + tz * off);
-      const cable = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), std(COL.steel, 0.5, 0.6));
-      beamMatrix(a, b, 0.1, 0.1, M).decompose(cable.position, cable.quaternion, cable.scale);
-      scene.add(cable);
+  const boards = new THREE.Group(); boards.name = 'Corner scoreboards'; parent.add(boards);
+  const W = 9.6, H = 6, DEPTH = 0.48, d = RIBBON.d - 1.55, rim = 0.12;
+  const steel = std(0x969fa7, 0.45, 0.72), frame = std(0x343a3e, 0.48, 0.5), body = std(0x1c2025, 0.78, 0.15);
+  const display = matchDisplayMaterial(true);
+  const M = new THREE.Matrix4(), tu = evenUs((ROOF_DO + ROOF_DI) / 2, 8.5);
+  const bottomChord = depth => {
+    const f = (depth - ROOF_DI) / (ROOF_DO - ROOF_DI);
+    return ROOF_YI + (ROOF_YO - ROOF_YI) * f - 0.6 - (0.8 + 3.6 * f);
+  };
+  const yTop = bottomChord(d) - 0.65, yMid = yTop - H / 2;
+  // Opposite corners: В | Б and the vehicle corner beside Г. Faces follow the corner tangent.
+  const gCornerEntrance = STANDS[0].entAt.find(([, , opt]) => opt?.u > 7)[2].u;
+  for (const target of [3.5, gCornerEntrance]) {
+    let best = 0, distance = Infinity;
+    for (let i = 0; i + 1 < tu.length; i++) {
+      if (Math.floor(tu[i]) !== Math.floor(target) || Math.floor(tu[i + 1]) !== Math.floor(target)) continue;
+      const delta = Math.abs((tu[i] + tu[i + 1]) / 2 - target);
+      if (delta < distance) { distance = delta; best = i; }
+    }
+    const u0 = tu[best], u1 = tu[best + 1], u = (u0 + u1) / 2, pc = ovalPt(u, d);
+    const group = new THREE.Group(); group.name = 'Scoreboard ' + (target < 4 ? 'В / Б' : 'Г / А');
+    orient(M, u, d, yMid, 1, 1, 1).decompose(group.position, group.quaternion, group.scale); boards.add(group);
+    group.userData = { u, depth: d, width: W, height: H, bottom: yMid - H / 2, top: yTop, score: '3:0', clock: '90:00' };
+    const box = (name, w, h, depth, mat, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mat);
+      mesh.name = name; mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+    };
+    const beam = (name, a, b, width = 0.12) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), steel); mesh.name = name;
+      beamMatrix(a, b, width, width, M).decompose(mesh.position, mesh.quaternion, mesh.scale);
+      mesh.castShadow = true; group.add(mesh); return mesh;
+    };
+    box('Scoreboard cabinet', W + rim * 2 + 0.08, H + rim * 2 + 0.08, DEPTH, body, 0, 0, 0);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), display); screen.name = 'Scoreboard LED face';
+    screen.rotation.y = Math.PI; screen.position.z = -DEPTH / 2 - 0.018; screen.receiveShadow = true; group.add(screen);
+    // All four edges are slim metal extrusions; the housing no longer reads as a thick black box.
+    for (const side of [-1, 1]) {
+      box('Scoreboard vertical frame', rim, H + rim * 2, 0.095, frame, side * (W + rim) / 2, 0, -DEPTH / 2 - 0.025);
+      box('Scoreboard horizontal frame', W, rim, 0.095, frame, 0, side * (H + rim) / 2, -DEPTH / 2 - 0.025);
+    }
+    // Rear service cabinets and bracing remain visible from the seats behind / beside the screen.
+    const nx = 8, ny = 5, cabinets = new THREE.InstancedMesh(new THREE.BoxGeometry(W / nx - 0.025, H / ny - 0.025, 0.055), body, nx * ny);
+    cabinets.name = 'Scoreboard rear modules';
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) cabinets.setMatrixAt(y * nx + x,
+      M.makeTranslation(-W / 2 + (x + 0.5) * W / nx, -H / 2 + (y + 0.5) * H / ny, DEPTH / 2 + 0.025));
+    cabinets.instanceMatrix.needsUpdate = true; cabinets.castShadow = true; group.add(cabinets);
+    for (const side of [-1, 1]) box('Scoreboard rear rail', 0.1, H + 0.1, 0.12, steel, side * W * 0.34, 0, DEPTH / 2 + 0.1);
+    beam('Scoreboard rear brace', new THREE.Vector3(-W * 0.34, -H * 0.42, DEPTH / 2 + 0.17), new THREE.Vector3(W * 0.34, H * 0.42, DEPTH / 2 + 0.17), 0.08);
+    // Work from the actual world positions of the two neighbouring roof trusses. On a curved corner
+    // the anchor depth differs from the flat screen plane; using only their spacing leaves floating rods.
+    const anchorD = d + 0.9;
+    const localAnchor = au => {
+      const p = ovalPt(au, anchorD), dx = p.x - pc.x, dz = p.z - pc.z;
+      return new THREE.Vector3(dx * pc.nz - dz * pc.nx, bottomChord(anchorD) - yMid, dx * pc.nx + dz * pc.nz);
+    };
+    const anchors = [localAnchor(u0), localAnchor(u1)];
+    const mounts = anchors.map(p => new THREE.Vector3(p.x, H / 2 + rim + 0.1, p.z));
+    beam('Scoreboard suspension header', mounts[0], mounts[1], 0.18);
+    anchors.forEach((anchor, i) => {
+      const hanger = beam('Scoreboard roof hanger', mounts[i], anchor, 0.16);
+      hanger.userData.anchor = { u: i ? u1 : u0, d: anchorD, y: bottomChord(anchorD) };
+      const side = Math.sign(anchor.x);
+      beam('Scoreboard suspension brace', new THREE.Vector3(side * W * 0.34, H / 2, DEPTH / 2 + 0.1), mounts[i], 0.12);
     });
   }
   return boards;

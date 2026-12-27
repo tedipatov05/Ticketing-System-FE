@@ -1,6 +1,6 @@
 # Ticketing System FE: Pick Your Seat
 
-An interactive 3D seat picker for the **Стадион „Българска армия"** (CSKA Sofia). You fly over the stadium, drop into a stand, choose a block, click your seats and see the view from them before you buy. It also lets you upgrade to a VIP skybox armchair, and you can book several seats in one order.
+An interactive 3D seat picker for **Стадион „Българска армия"** (CSKA Sofia). Fly over the stadium, choose a stand and block, select seats and preview the view from them. You can also upgrade a seat to a VIP skybox armchair and combine several seats in a demo order.
 
 It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
 
@@ -8,8 +8,12 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 
 ## Features
 
-- **Full 3D stadium:** about 18,200 individually placed seats in 30 blocks across sectors А, Б, В and Г. It includes the roof, the louvre facade, the ЦСКА lettering in the seats and the park around the stadium.
-- **Step-by-step choice:** stadium → stand → block → seat, with one smooth camera move per step. Hovering shows a small ticket with availability and price.
+- **Full 3D stadium:** the current layout generates **19,640 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
+- **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and matching curved returns beside А for Г and the away enclosure. Г and away blocks Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
+- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and mesh separation around the away enclosure.
+- **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks, a public catering floor and two VIP hospitality floors.
+- **Match displays and surroundings:** two suspended scoreboards, a continuous LED ribbon, the roof, louvre facade and the surrounding park.
+- **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.
 - **Whole block in view:** the block camera backs off until every seat of the block is on screen. The hanging video boards are hidden while you choose, so they never cover the seats.
 - **Several seats in one order:** pick up to 6.
   - Click seats to add or remove them. Shift-click selects a stretch of a row.
@@ -21,6 +25,16 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **Day / night mode:** the louvre facade glows ЦСКА red at night.
 
 ## Screenshots
+
+The gallery is captured from the current app. Booking screenshots use generated demo availability.
+
+| Г–В corner and low dividing fence | В–Б corner and entrance 11 |
+| :---: | :---: |
+| ![Г–В corner with folded seats and a low mesh fence](docs/screenshots/10-corner-g-v.jpg) | ![В–Б seating around entrance 11](docs/screenshots/11-corner-v-b.jpg) |
+
+| Recessed reserve-player benches | Away seating beside sector А |
+| :---: | :---: |
+| ![Reserve benches below the first spectator row](docs/screenshots/12-dugouts.jpg) | ![Away corner with closed seats and standing rails](docs/screenshots/13-away-corner.jpg) |
 
 | Stand: pick a block | Block: the whole block fits on screen |
 | :---: | :---: |
@@ -37,6 +51,20 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 | Outside, roof on | Night mode |
 | :---: | :---: |
 | ![Exterior](docs/screenshots/02-exterior.jpg) | ![Night](docs/screenshots/03-night.jpg) |
+
+### Refresh the gallery
+
+The capture script uses Chrome and the real booking controls to regenerate all 13 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
+
+```bash
+cd tools
+npm ci
+npm run screenshots
+# If hardware WebGL is unavailable:
+npm run screenshots -- --software
+```
+
+Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for a different location. The script serves local files through browser request interception; no separate HTTP server is needed. An internet connection is required for three.js.
 
 ## Getting started
 
@@ -57,6 +85,20 @@ Then open <http://localhost:8000>.
 | `?intro=0` | Skip the opening flight over the park |
 | `?night=1` | Start in night mode |
 | `?auto=1` | Play a scripted demo tour of the whole booking flow |
+| `?intro=video` / `?intro=live` | Force the recorded opening flight / the live one (see below); otherwise a weak device gets the recording |
+
+### The same stadium on every device
+
+Every device uses the same stadium geometry, seats, trees, lighting and reflections. The page builds the scene in stages behind a loading screen, renders on demand and creates night reflections when Night is first selected.
+
+Devices that report little memory or few cores (or have data saver on) can play a **recorded opening flight** while the stadium loads: `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight.
+
+The video files are snapshots and do not update with the model or the README screenshots. Regenerate them separately after changing the stadium or flight:
+
+```bash
+cd tools && npm install        # once: puppeteer-core and ffmpeg-static, it uses the Chrome you already have
+node record-intro.mjs          # both; --variant p for the tall one only; set SOFTWARE_GL=1 on a machine without a usable GPU
+```
 
 ## How to use it
 
@@ -82,13 +124,17 @@ src/
   layout.js         pure maths (no three.js): oval coordinates, stands → blocks → rows → seats,
                     ray picking and the guide cameras (camStand, camBlock, camSeat, ...)
   geometry.js       builds the bowl: stairs, aisles, entrances, fences
-  seats.js          instanced seat mesh, colour layers, ЦСКА lettering
+  seats.js          instanced rounded / folded seats, colour layers, ЦСКА lettering
+  quality.js        decides whether a device plays the recorded opening flight
+  introvideo.js     plays the recorded opening flight
   stadium.js        pitch, facade, roof, skyboxes, video boards, signs
   park.js           Borisova Gradina: trees, roads, plaza
   lighting.js       sky, sun, floodlights
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
+assets/             intro-l.mp4, intro-p.mp4 (recorded opening flight for weak devices)
+tools/              capture-screenshots.mjs and record-intro.mjs; development tools only
 docs/screenshots/   images used in this README
 ```
 
@@ -102,6 +148,8 @@ Most things you would want to change are in [`src/config.js`](src/config.js):
 - the stands, their gates, entrances and block counts
 - which stands and blocks are sold out, and the share of randomly taken seats
 - the seat colours and the highlight colour
+- `HOME_FENCE` for the Г–В fence height and clearance, and `WRAPS` for the corners beside А
+- `DUGOUT` and `PLAYER_TUNNEL` for the reserve benches and central player passage
 
 The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/interaction.js).
 
@@ -109,7 +157,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
 - **Unofficial model:** the stadium is modelled from public photos and press renders. It is an approximation, not an official plan.
-- **Performance:** the scene is heavy (roughly 18k instanced seats plus the park). A machine with a real GPU is recommended.
+- **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, but the interactive stadium still uses full geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the `es-module-shims` CDN fallback; WebGL and network access for three.js are still required.
 
 ## Tech
 
