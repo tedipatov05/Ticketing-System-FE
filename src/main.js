@@ -82,7 +82,7 @@ async function main() {
   await step('Planting the park…');
   buildPark(scene);
 
-  await step('Placing 18,000 seats…');
+  await step('Placing ' + L.seats.length.toLocaleString() + ' seats…');
   const { mesh: seatMesh, base } = buildSeatMesh(L);
   scene.add(seatMesh);
   const paint = makePainter(seatMesh, base);
@@ -95,7 +95,7 @@ async function main() {
   // legend
   document.getElementById('leg').innerHTML =
     '<span><i style="background:#c8102e"></i>Free</span>' +
-    '<span><i style="background:#cfe2f0"></i>Away Б6–Б7 (glass fence)</span>' +
+    '<span><i style="background:#c3c7cc"></i>Away Б6–Б7 (mesh fence)</span>' +
     '<span><i style="background:#a50d26"></i>Press desks А3–А4</span>' +
     '<span><i style="background:#9c9a97"></i>Taken</span>' +
     '<span><i style="background:#ff7a1a"></i>Your choice</span>' +

@@ -7,7 +7,7 @@
 // the descent" — eye and target both travel in straight lines with one easing.
 
 import * as THREE from 'three';
-import { COL, CURRENCY, VIP_PRICE, availLabel, VIP_LEVELS, SKY_PER_LEVEL, SEAT_P } from './config.js';
+import { COL, CURRENCY, VIP_PRICE, availLabel, VIP_LEVELS, SKY_PER_LEVEL, SEAT_P, BHL, BHW } from './config.js';
 import {
   marchBowl, locate, isA, boxAtLevel, camStand, camBlock, camSeat, seatEye, camVipRow, camSkybox, boxEye, chairEye,
 } from './layout.js';
@@ -124,6 +124,19 @@ export function initInteraction(o) {
 
   // ─── flights: a list of straight legs ───────────────────────────────────
   let legs = [], leg = null, onDone = null;
+  // Seen from OUTSIDE (the tilted overview, which starts on the main-stand side) a straight flight to a stand
+  // inside the bowl — sector А above all — swings the view 180° at low height right over the roof, past the
+  // facade and the hospitality floors (user, 2026-12-26: "looks broken"). From a low outside view, go up to the
+  // straight-down view first (keeping the heading, so it is a smooth climb and tilt), and turn into the stand
+  // from up there — the same move as from the top-down overview, which already looked right.
+  function overTheRoof(list) {
+    const n = list[0], e1 = V(n.eye), e0 = eye;
+    const inside = (p, m) => Math.abs(p.x) < BHL + m && Math.abs(p.z) < BHW + m;
+    if (inside(e0, 50) || e0.y > 140 || !inside(e1, 8)) return list.slice();
+    const h = Math.hypot(e0.x, e0.z) || 1;                    // keep looking the way we were: from the camera toward the middle
+    const up = [-e0.x / h * -12, 240, -e0.z / h * -12];       // just behind the middle, straight above
+    return [{ eye: up, target: [0, 0, 0], fov: 50, roof: 0, dur: 2.4 }, ...list];
+  }
   function fly(list, flightPaint) {
     return new Promise(res => {
       // start from where the camera really is (peek / pov included)
@@ -132,7 +145,7 @@ export function initInteraction(o) {
       eye.copy(camera.position); tgt.copy(t0);
       peek.yaw = peek.pitch = 0;
       st.level = 'fly'; ui.tip.hide(); canvas.style.cursor = 'progress'; hud();
-      legs = list.slice(); onDone = res;
+      legs = overTheRoof(list); onDone = res;
       flyPaint = flightPaint || null; repaint();
       nextLeg();
     });
@@ -144,6 +157,14 @@ export function initInteraction(o) {
     const dist = Math.max(eye.distanceTo(e1), tgt.distanceTo(t1) * 0.6);
     leg = { e0: eye.clone(), t0: tgt.clone(), f0: fov, r0: roofO, e1, t1, f1: n.fov, r1: n.roof ?? roofO, t: 0,
             dur: n.dur || clamp(1.6 + dist * 0.006, 2.2, 3.4) };   // guide clips: one passage ≈ 4 s
+    // the look direction is turned as heading + pitch + distance, not by sliding the target point: sliding it made the
+    // target pass right under the camera on flights from the overview into sector А (same side as the camera), and the
+    // view then snapped 180° in one frame (user, 2026-12-26: "the animation for sector A looks broken")
+    const dirOf = (e, t) => { const d = t.clone().sub(e), h = Math.hypot(d.x, d.z); return { yaw: Math.atan2(d.x, d.z), pitch: Math.atan2(d.y, h), len: d.length() }; };
+    const a = dirOf(leg.e0, leg.t0), b = dirOf(e1, t1);
+    let dy = b.yaw - a.yaw; dy -= Math.round(dy / (2 * Math.PI)) * 2 * Math.PI;
+    if (Math.abs(Math.abs(dy) - Math.PI) < 1e-3) dy = Math.PI;      // exactly opposite: always turn the same way
+    Object.assign(leg, { yaw0: a.yaw, dyaw: dy, p0: a.pitch, p1: b.pitch, l0: a.len, l1: b.len });
   }
   function update(dt) {
     if (intro.on) {
@@ -154,7 +175,14 @@ export function initInteraction(o) {
     if (leg) {
       leg.t = Math.min(1, leg.t + dt / leg.dur);
       const e = ease(leg.t);
-      eye.lerpVectors(leg.e0, leg.e1, e); tgt.lerpVectors(leg.t0, leg.t1, e);
+      eye.lerpVectors(leg.e0, leg.e1, e);
+      if (leg.t >= 1) tgt.copy(leg.t1);
+      else {
+        // a big turn (≥ 90°) is done in the first 80 % of the flight, while the camera is still high, so it reads as the map turning
+        const ky = Math.abs(leg.dyaw) > Math.PI / 2 ? ease(clamp(leg.t / 0.8, 0, 1)) : e;
+        const yw = leg.yaw0 + leg.dyaw * ky, pt = leg.p0 + (leg.p1 - leg.p0) * e, ln = leg.l0 + (leg.l1 - leg.l0) * e, cp = Math.cos(pt);
+        tgt.set(eye.x + Math.sin(yw) * cp * ln, eye.y + Math.sin(pt) * ln, eye.z + Math.cos(yw) * cp * ln);
+      }
       fov = leg.f0 + (leg.f1 - leg.f0) * e;
       roofO = leg.r0 + (leg.r1 - leg.r0) * clamp(leg.t * 1.6 - 0.3, 0, 1);
       applyCam();
@@ -200,10 +228,11 @@ export function initInteraction(o) {
   const chairCol = new THREE.Color();
   function paintChairs() {
     const m = sky.chairMesh;
+    const availability = ['viprow', 'skybox', 'boxview'].includes(st.level);
     sky.chairs.forEach((c, i) => {
       // "the armchairs of the box are chosen in orange from the VIP row"
       const on = i === st.chair || (i === hv.chair && !c.taken);
-      m.setColorAt(i, on ? chairCol.set(COL.pick).convertSRGBToLinear() : sky.chairBase(i));
+      m.setColorAt(i, on ? chairCol.set(COL.pick).convertSRGBToLinear() : sky.chairBase(i, availability));
     });
     m.instanceColor.needsUpdate = true;
   }
@@ -223,8 +252,8 @@ export function initInteraction(o) {
     (c.taken ? `<div class="tt-a no">Taken</div></div>` : `<div class="tt-a ok">Leather armchair</div></div><div class="tt-p">${money(VIP_PRICE)}</div>`);
 
   const freeChairs = box => sky.chairs.filter(c => c.box === box.id && !c.taken).length;
-  const tipBox = box => { const n = freeChairs(box); return `<div class="tt-m"><div class="tt-k">VIP · Floor ${box.lv + 2} · ${stands[box.seg].label}</div><div class="tt-t">Skybox ${box.id}</div>` +
-    (n ? `<div class="tt-a ${n <= 2 ? 'few' : 'ok'}">${n} of 8 armchairs free</div></div><div class="tt-p">${money(VIP_PRICE)}</div>` : `<div class="tt-a no">Sold out</div></div>`); };
+  const tipBox = box => { const n = freeChairs(box), total = sky.chairs.filter(c => c.box === box.id).length; return `<div class="tt-m"><div class="tt-k">VIP · Floor ${box.lv + 2} · ${stands[box.seg].label}</div><div class="tt-t">Skybox ${box.id}</div>` +
+    (n ? `<div class="tt-a ${n <= 2 ? 'few' : 'ok'}">${n} of ${total} armchairs free</div></div><div class="tt-p">${money(VIP_PRICE)}</div>` : `<div class="tt-a no">Sold out</div></div>`); };
 
   function hud() {
     dirty = true;

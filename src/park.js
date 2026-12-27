@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BHL, BHW, BCR, BOWL_DEPTH, COL } from './config.js';
 import { ovalPt, segLen } from './layout.js';
-import { sweep, path, ring } from './geometry.js';
+import { sweep, path, ring, addDugoutCutouts } from './geometry.js';
 import { lin, lam } from './materials.js';
 
 const D = BOWL_DEPTH;
@@ -145,7 +145,12 @@ export function buildPark(scene) {
     }
     g.putImageData(img, 0, 0);
   });
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(2 * EXT, 2 * EXT).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: groundTex }));
+  // The park base extends beneath the stadium, so it must also leave the sunken benches open.
+  const groundShape = new THREE.Shape([[-EXT, -EXT], [EXT, -EXT], [EXT, EXT], [-EXT, EXT]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const groundGeo = new THREE.ShapeGeometry(addDugoutCutouts(groundShape)).rotateX(-Math.PI / 2);
+  const groundPos = groundGeo.attributes.position, groundUv = groundGeo.attributes.uv;
+  for (let i = 0; i < groundPos.count; i++) groundUv.setXY(i, (groundPos.getX(i) + EXT) / (2 * EXT), (EXT - groundPos.getZ(i)) / (2 * EXT));
+  const grass = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: groundTex }));
   grass.position.y = -0.03; grass.receiveShadow = true; scene.add(grass);
   const far = new THREE.Mesh(new THREE.RingGeometry(EXT * 0.98, 2600, 64).rotateX(-Math.PI / 2), lam(0x3c6a30));   // beyond the map: forest floor
   far.position.y = -0.04; scene.add(far);
