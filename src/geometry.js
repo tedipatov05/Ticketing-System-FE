@@ -473,35 +473,47 @@ function buildMeshFences(L, runs, H = 2.8) {
   return grp;
 }
 
-// The away section has its own tall enclosure: the straight bay, curved podium
-// and raking side wall form one perimeter, as seen from sector А.
+// The away mesh follows the local terrace height around the straight bay,
+// curved podium and raking side wall; its top rises with the seating slope.
 function buildAwayEnclosure(L) {
   const group = new THREE.Group(); group.name = 'Away sector enclosure';
   const A = AWAY_SECTION, w = WRAPS.find(p => p.seg === A.seg), rows = T1.rows;
-  const first = rows[w.frontRows], podiumY = rows[w.frontRows - 1].y, top = A.fenceTop;
+  const first = rows[w.frontRows], podiumY = rows[w.frontRows - 1].y;
   const length = segLen(A.seg, 0), start = A.seg + A.start + A.fenceOffset / length;
-  group.userData = { startU: start, top, homeBoundary: A.seg + A.start };
+  group.userData = { startU: start, height: A.fenceHeight, homeBoundary: A.seg + A.start };
   const floorAt = d => { for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) return rows[i].y; return T1.y0; };
-  const wallAt = d => {
+  const slopeAt = d => {
     for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) {
-      const next = rows[i + 1]; return rows[i].y + (next ? (next.y - rows[i].y) * (d - rows[i].d) / rows[i].T : 0) + 1.05;
+      const next = rows[i + 1]; return rows[i].y + (next ? (next.y - rows[i].y) * (d - rows[i].d) / rows[i].T : 0);
     }
-    return podiumY + 1.05;
+    return T1.y0;
   };
+  // Blend down to the existing rear guard height over the final tread.
+  const heightAt = d => d > rows.at(-1).d
+    ? A.fenceHeight + (A.rearHeight - A.fenceHeight) * (d - rows.at(-1).d) / (N_BACK - rows.at(-1).d)
+    : A.fenceHeight;
   const P = (u, d, y) => { const p = ovalPt(u, d); return new THREE.Vector3(p.x, y, p.z); };
   const cornerU = d => A.seg + 1 + wrapEd(d, w) / segLen(A.seg + 1, d);
   const entrance = L.voms.find(v => v.seg === A.seg && v.u > start && v.u < A.seg + 1);
   const gatePoint = P(entrance.u, T1.d0, T1.y0);
+  const point = (u, d, bottom, top) => ({ base: P(u, d, bottom), top });
   const left = [], front = [], side = [], back = [];
-  for (const d of [...rows.map(r => r.d), N_BACK]) left.push(P(start, d, floorAt(d)));
+  for (const d of [...rows.map(r => r.d), N_BACK]) left.push(point(start, d, floorAt(d), slopeAt(d) + heightAt(d)));
   const podiumStart = A.seg + 1 - w.frontS / length;
   const frontUs = [...new Set([start, podiumStart, A.seg + 1,
     ...Array.from({ length: 25 }, (_, k) => start + (A.seg + 1 - start) * k / 24)])].sort((a, b) => a - b);
-  for (const u of frontUs) front.push(P(u, T1.d0, u < podiumStart ? T1.y0 : podiumY));
-  for (let k = 1; k <= 24; k++) { const d = T1.d0 + (first.d - T1.d0) * k / 24; front.push(P(cornerU(d), d, podiumY)); }
-  for (const d of [...rows.slice(w.frontRows).map(r => r.d), N_BACK]) side.push(P(cornerU(d), d, wallAt(d)));
-  for (let k = 0; k <= 18; k++) back.push(P(start + (A.seg + 1 - start) * k / 18, N_BACK, T1.yEnd));
-  for (let k = 1; k <= 24; k++) back.push(P(A.seg + 1 + (cornerU(N_BACK) - A.seg - 1) * k / 24, N_BACK, T1.yEnd));
+  for (const u of frontUs) {
+    // Keep the change in podium level vertical, without stretching a panel across it.
+    if (u === podiumStart) front.push(point(u, T1.d0, T1.y0, T1.y0 + A.fenceHeight));
+    const y = u < podiumStart ? T1.y0 : podiumY; front.push(point(u, T1.d0, y, y + A.fenceHeight));
+  }
+  for (let k = 1; k <= 24; k++) {
+    const d = T1.d0 + (first.d - T1.d0) * k / 24;
+    front.push(point(cornerU(d), d, podiumY, Math.max(podiumY, slopeAt(d)) + A.fenceHeight));
+  }
+  for (const d of [...rows.slice(w.frontRows).map(r => r.d), N_BACK]) side.push(point(cornerU(d), d, slopeAt(d) + 1.05, slopeAt(d) + heightAt(d)));
+  for (let k = 0; k <= 18; k++) back.push(point(start + (A.seg + 1 - start) * k / 18, N_BACK, T1.yEnd, T1.yEnd + A.rearHeight));
+  for (let k = 1; k <= 24; k++) back.push(point(A.seg + 1 + (cornerU(N_BACK) - A.seg - 1) * k / 24, N_BACK, T1.yEnd, T1.yEnd + A.rearHeight));
 
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d'); ctx.fillStyle = '#e0e4e2'; ctx.fillRect(0, 0, 1.8, 64); ctx.fillRect(0, 0, 64, 1.8);
@@ -510,22 +522,23 @@ function buildAwayEnclosure(L) {
   const net = std(0xc4cccd, 0.76, 0.25, { map: texture, transparent: true, opacity: 0.58, alphaTest: 0.025, depthWrite: false, side: THREE.DoubleSide });
   const steel = std(0xa9b5b8, 0.58, 0.6), posts = [], cables = [], M = new THREE.Matrix4();
   const uniquePosts = new Set();
-  const post = p => {
+  const post = (p, top) => {
     if (Math.hypot(p.x - gatePoint.x, p.z - gatePoint.z) < 0.82) return;
     const key = `${p.x.toFixed(2)},${p.z.toFixed(2)}`; if (uniquePosts.has(key)) return; uniquePosts.add(key);
-    posts.push({ p, height: top + 0.14 - p.y });
+    posts.push({ p, height: top + 0.06 - p.y });
   };
   for (const [name, points] of [['Б boundary', left], ['front', front], ['corner side', side], ['rear', back]]) {
     const positions = [], uv = [], indices = [], distances = [0];
     for (let k = 0; k < points.length; k++) {
-      const p = points[k];
-      if (k) distances.push(distances[k - 1] + Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z));
+      const { base: p, top } = points[k];
+      if (k) distances.push(distances[k - 1] + Math.hypot(p.x - points[k - 1].base.x, p.z - points[k - 1].base.z));
       positions.push(p.x, p.y, p.z, p.x, top, p.z);
       uv.push(distances[k] / A.meshCell, p.y / A.meshCell, distances[k] / A.meshCell, top / A.meshCell);
       if (k) {
         const b = (k - 1) * 2; indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-        const a = points[k - 1]; cables.push([new THREE.Vector3(a.x, top, a.z), new THREE.Vector3(p.x, top, p.z), 0.035]);
-        if (Math.max(a.y, p.y) + 1.1 < top) cables.push([a.clone().add(new THREE.Vector3(0, 1.1, 0)), p.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.035]);
+        const { base: a, top: previousTop } = points[k - 1];
+        cables.push([new THREE.Vector3(a.x, previousTop, a.z), new THREE.Vector3(p.x, top, p.z), 0.025]);
+        if (Math.min(previousTop - a.y, top - p.y) > 1.1) cables.push([a.clone().add(new THREE.Vector3(0, 1.1, 0)), p.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.025]);
       }
     }
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -535,13 +548,13 @@ function buildAwayEnclosure(L) {
     for (let i = 0; i <= count; i++) {
       const distance = end * i / count; let k = 1; while (k < distances.length - 1 && distances[k] < distance) k++;
       const f = (distance - distances[k - 1]) / (distances[k] - distances[k - 1]);
-      const p = points[k - 1].clone().lerp(points[k], f);
-      if (name === 'Б boundary') p.y = Math.min(points[k - 1].y, points[k].y);
-      post(p);
+      const a = points[k - 1], b = points[k], p = a.base.clone().lerp(b.base, f);
+      if (name === 'Б boundary') p.y = Math.min(a.base.y, b.base.y);
+      post(p, a.top + (b.top - a.top) * f);
     }
   }
-  for (const sign of [-1, 1]) post(P(entrance.u + sign * 0.85 / length, T1.d0, T1.y0));
-  const uprights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.065, 1, 10), steel, posts.length);
+  for (const sign of [-1, 1]) post(P(entrance.u + sign * 0.85 / length, T1.d0, T1.y0), T1.y0 + A.fenceHeight);
+  const uprights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.045, 1, 10), steel, posts.length);
   uprights.name = 'Away enclosure posts';
   posts.forEach(({ p, height }, i) => uprights.setMatrixAt(i, M.makeScale(1, height, 1).setPosition(p.x, p.y + height / 2, p.z)));
   const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, cables.length); ties.name = 'Away enclosure perimeter rails';

@@ -113,7 +113,7 @@ export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF
 // Away photo: a short straight bay beside Б, opening out into the large corner fan.
 // Its two bookable blocks and its physical enclosure use the same boundary.
 export const AWAY_SECTION = { seg: 4, start: 0.765, split: 0.97, fenceOffset: 0.52,
-  fenceTop: T1.yEnd + 1.8, postSpacing: 3.2, meshCell: 0.22 };
+  fenceHeight: 2.4, rearHeight: 1.8, postSpacing: 3.2, meshCell: 0.22 };
 
 // ─── STANDS / SECTORS ───────────────────────────────────────────────────────────
 // 8 stands = the 8 perimeter segments (4 straights, 4 corners), grouped into the four

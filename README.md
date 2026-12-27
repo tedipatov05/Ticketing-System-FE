@@ -10,7 +10,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 
 - **Full 3D stadium:** the current layout generates **19,640 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
 - **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and curved returns beside А. The away section has a narrow straight bay in Б6 and a broad corner fan in Б7, each with an entrance. Г and Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
-- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and a tall perimeter mesh enclosure around the away section, including its curved podium and side wall. Б6–Б7 contain 1,421 seats in this demo layout; this is not an official capacity.
+- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and an away perimeter fence that follows the terraces at about 2.4 m above the local floor, with slimmer posts and a 1.8 m rear guard. Б6–Б7 contain 1,421 seats in this demo layout; this is not an official capacity.
 - **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks and recessed catering windows. Above them, the lower VIP balcony has two stepped seat rows and the upper balcony has one, with dark glazing, pale slab edges and a central enclosure.
 - **Match displays and surroundings:** two suspended scoreboards, an LED ribbon around sectors Б, В and Г, the roof, louvre facade and the surrounding park. Sector А has plain balcony fascias.
 - **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.
@@ -38,7 +38,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 | Recessed reserve-player benches | Away seating beside sector А |
 | :---: | :---: |
-| ![Reserve benches below the first spectator row](docs/screenshots/12-dugouts.jpg) | ![Away bays Б6–Б7 and their tall mesh boundary beside the home seating in Б](docs/screenshots/13-away-corner.jpg) |
+| ![Reserve benches below the first spectator row](docs/screenshots/12-dugouts.jpg) | ![Away bays Б6–Б7 with a lower mesh boundary following the seating slope beside Б](docs/screenshots/13-away-corner.jpg) |
 
 | Stand: pick a block | Block: the whole block fits on screen |
 | :---: | :---: |
