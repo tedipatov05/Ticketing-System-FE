@@ -9,10 +9,10 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 ## Features
 
 - **Full 3D stadium:** the current layout generates **19,640 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
-- **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and matching curved returns beside А for Г and the away enclosure. Г and away blocks Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
-- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and mesh separation around the away enclosure.
-- **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks, a public catering floor and two VIP hospitality floors.
-- **Match displays and surroundings:** two suspended scoreboards, a continuous LED ribbon, the roof, louvre facade and the surrounding park.
+- **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and curved returns beside А. The away section has a narrow straight bay in Б6 and a broad corner fan in Б7, each with an entrance. Г and Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
+- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and an away perimeter fence that follows the terraces at about 2.4 m above the local floor, with slimmer posts and a 1.8 m rear guard. Б6–Б7 contain 1,421 seats in this demo layout; this is not an official capacity.
+- **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks and recessed catering windows. Above them, the lower VIP balcony has two stepped seat rows and the upper balcony has one, with dark glazing, pale slab edges and a central enclosure.
+- **Match displays and surroundings:** two suspended scoreboards, an LED ribbon around sectors Б, В and Г, the roof, louvre facade and the surrounding park. Sector А has plain balcony fascias.
 - **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.
 - **Whole block in view:** the block camera backs off until every seat of the block is on screen. The hanging video boards are hidden while you choose, so they never cover the seats.
 - **Several seats in one order:** pick up to 6.
@@ -20,7 +20,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
   - "Find N together" picks the best free run of side-by-side seats.
   - A live "Your seats" panel shows each seat, its price and the total.
 - **View from your seat:** every ticket shows a rendered photo of what you will see, and you can sit down and look around.
-- **VIP skybox upgrade:** upgrade any seat to a leather armchair in one of 20 skyboxes on two hospitality floors, and mix regular and VIP seats in one order.
+- **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
 - **Day / night mode:** the louvre facade glows ЦСКА red at night.
 
@@ -28,13 +28,17 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 
 The gallery is captured from the current app. Booking screenshots use generated demo availability.
 
+![Central sector А and the two skybox balconies](docs/screenshots/14-sector-a-skyboxes.jpg)
+
+![Premium skybox chairs with crest headrests and padded cushions](docs/screenshots/15-premium-skybox-seats.jpg)
+
 | Г–В corner and low dividing fence | В–Б corner and entrance 11 |
 | :---: | :---: |
 | ![Г–В corner with folded seats and a low mesh fence](docs/screenshots/10-corner-g-v.jpg) | ![В–Б seating around entrance 11](docs/screenshots/11-corner-v-b.jpg) |
 
 | Recessed reserve-player benches | Away seating beside sector А |
 | :---: | :---: |
-| ![Reserve benches below the first spectator row](docs/screenshots/12-dugouts.jpg) | ![Away corner with closed seats and standing rails](docs/screenshots/13-away-corner.jpg) |
+| ![Reserve benches below the first spectator row](docs/screenshots/12-dugouts.jpg) | ![Away bays Б6–Б7 with a lower mesh boundary following the seating slope beside Б](docs/screenshots/13-away-corner.jpg) |
 
 | Stand: pick a block | Block: the whole block fits on screen |
 | :---: | :---: |
@@ -54,7 +58,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 ### Refresh the gallery
 
-The capture script uses Chrome and the real booking controls to regenerate all 13 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
+The capture script uses Chrome and the real booking controls to regenerate all 15 images. It also checks selecting three adjacent seats, upgrading one to VIP, opening the order summary and selecting seats in both away blocks.
 
 ```bash
 cd tools

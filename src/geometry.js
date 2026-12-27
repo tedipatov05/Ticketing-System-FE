@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {
   PL, PW, TIERS, T1, COL, BOWL_DEPTH, BOWL_TOP, layoutFor, DUGOUT, DUGOUT_FRONT_Z,
-  SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE,
+  SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, aisleUs, segLen } from './layout.js';
 import { lin, std } from './materials.js';
@@ -122,19 +122,18 @@ export function buildBowl(L) {
     [N_BACK + 0.85, OPEN_BACK_FLOOR], [BOWL_DEPTH + 3.6, OPEN_BACK_FLOOR]], [jitter(cT, 99), cW, cW, cW, lin(0x8f8c86)]));
   grp.add(new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
 
-  // ── sector А, the main stand: lower seating, walkway, then two hospitality floors —
-  //    each a white slab edge with a solid balustrade, an outdoor armchair row and a
-  //    continuous glazed lounge — then the roof's front slab and the deck
+  // ── sector А: lower seating, recessed catering windows, then two hospitality
+  //    balconies with pale slab edges and dark lounges behind the outdoor chairs.
   const lastA = T1.rows[A_ROWS - 1], dA = lastA.d + lastA.T, [L1, L2] = VIP_LEVELS;
-  const cCarpet = lin(0x5a2a2c), cLounge = lin(0xefe2cc), cCeil = lin(0xe6e2da);
+  const cCarpet = lin(0x5c5354), cLounge = lin(0x141e21), cCeil = lin(0x30383b);
   const EA = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EA, T1, 0, A_ROWS);
   const floorPts = (L, yBelow) => [
-    [L.front, yBelow], [L.front, L.floor + 0.45], [L.front + 0.25, L.floor + 0.45], [L.front + 0.25, L.floor],   // slab edge + low upstand (glass rail above)
-    [L.back, L.floor], [L.back, L.ceil],                                                                     // floor, lit back wall
+    [L.front, yBelow], [L.front, L.sill], [L.front + 0.22, L.sill], [L.front + 0.22, L.floor],
+    [L.back, L.floor], [L.back, L.ceil],
   ];
   const floorCols = [cW, cW, cW, cCarpet, cLounge];
-  const caterCols = [cW, cW, cW, lin(0x8a7f73), lin(0xe8cfa6)];   // floor 1: stone floor, warm bar wall
+  const caterCols = [cW, cW, cW, lin(0x444b4e), lin(0x121b20)];
   const C = CATER;
   EA.push(...path([
     [dA, lastA.y], ...floorPts(C, lastA.y),                // floor 1: bar + catering lounge
@@ -155,7 +154,7 @@ export function buildBowl(L) {
   // photo from А by the Г corner (2026-12-26): the back wall is only closed up to А's first-floor walkway; that walkway
   // carries on across the corner as a concrete bridge with a glass rail (people walk over the vehicle passage), and above
   // it the corner is OPEN — columns, the steel slats of the facade and the trees behind them, under the LED ribbon
-  const yDeck = CATER.floor - 0.7;
+  const yDeck = BAL_Y - 0.7;
   const EO = path([[T1.d0, 0.03], [N_BACK, 0.03], [N_BACK, yDeck]], [lin(0xb4b0a8), lin(0x9d9a93)]);   // grey concrete back wall (photo)
   const EU = path([[N_BACK + 0.4, yDeck], [N_BACK + 0.4, BOWL_TOP]], lin(0xffffff)).map(e => ({ ...e, uvScale: 6 }));
   const EUc = path([[N_BACK + 0.4, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], cS);
@@ -175,7 +174,7 @@ export function buildBowl(L) {
   fullOutline.push([N_BACK, T1.yEnd], [N_BACK, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
   const aOutline = [[T1.d0, 0], [T1.d0, T1.y0]];
   T1.rows.slice(0, A_ROWS).forEach(r => { aOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
-  aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.floor + 0.45], [L1.front, CATER.ceil], [L1.front, L1.floor + 0.45], [L2.front, L1.ceil], [L2.front, L2.floor + 0.45],
+  aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.sill], [L1.front, CATER.ceil], [L1.front, L1.sill], [L2.front, L1.ceil], [L2.front, L2.sill],
     [L2.front + STEP, L2.ceil], [L2.front + STEP, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
   const capMat = new THREE.MeshStandardMaterial({ color: lin(COL.skyFascia), roughness: 0.85, side: THREE.DoubleSide });   // white end walls
   for (let seg = 0; seg < 8; seg++) {
@@ -233,29 +232,9 @@ export function buildBowl(L) {
   });
   rake.instanceMatrix.needsUpdate = true; rake.castShadow = true; grp.add(rake);
 
-  // glass segregation fence on the home side of the away section (Б6–Б7), front row to back (the far side
-  // is the raking wall of the corner wrap)
-  const fence = [];
-  const bSeg = STANDS.findIndex(s => s.away), bSt = STANDS[bSeg], nbB = bSt.ent.length, fOff = (AISLE_HW + 0.08) / segLen(bSeg, 10);
-  for (const u of [bSeg + bSt.away[0] / nbB + fOff]) T1.rows.forEach((r, i) => {   // beside the stair, on the away side
-    fence.push([u, r.d + r.T / 2, r.y + 1.1, 0.06, 2.2, r.T]);
-  });
-  // pitch-side fences (photo from Г18, Dec 2026): tall welded steel MESH on round posts with a gate at
-  // the foot of every staircase — along the ultras end Г (straight + corner) and the away section Б6–Б7
-  const bA = STANDS[bSeg];
-  const fenceRuns = [[WRAPS.find(w => w.seg === 0).frontS / segLen(0, T1.d0), 1],
-    [bSeg + bA.away[0] / nbB, bSeg + 1 - WRAPS.find(w => w.seg === bSeg).frontS / segLen(bSeg, T1.d0)]];
-  grp.add(buildMeshFences(L, [fenceRuns[0]], HOME_FENCE.height));
-  grp.add(buildMeshFences(L, [fenceRuns[1]]));
+  grp.add(buildMeshFences(L, [[WRAPS.find(w => w.seg === 0).frontS / segLen(0, T1.d0), 1]], HOME_FENCE.height));
+  grp.add(buildAwayEnclosure(L));
   grp.add(buildHomeSectorFence());
-  // the home | away segregation up the rake: the same mesh, on posts at every row
-  const mm = meshMaterial();
-  const fm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mm, fence.length);
-  fence.forEach((f, i) => placeBox(fm, i, ...f));
-  fm.instanceMatrix.needsUpdate = true; grp.add(fm);
-  const fpo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8), std(0xc3c7cc, 0.35, 0.85), fence.length);
-  fence.forEach(([u, d, y, , h, T], i) => { const p = ovalPt(u, d - T / 2); fpo.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, y, p.z), new THREE.Quaternion(), new THREE.Vector3(1, h + 0.1, 1))); });
-  fpo.instanceMatrix.needsUpdate = true; grp.add(fpo);
   grp.add(buildSafeStanding(L));
   grp.add(buildPressDesks(L));
   grp.add(buildCatering());
@@ -305,7 +284,7 @@ function buildOpenCornerBackdrop(seg, bottom) {
 // wall, between А's end wall and the raking wall of the corner wrap (it widens as the wrap goes deeper), a glass rail with a
 // steel top rail along its edge, and concrete columns under it either side of the vehicle passage
 function buildCornerDeck(c) {
-  const grp = new THREE.Group(), yT = CATER.floor, yB = yT - 0.7;
+  const grp = new THREE.Group(), yT = BAL_Y, yB = yT - 0.7;
   grp.name = c === 7 ? 'Г / А corner bridge' : 'Б / А corner bridge';
   const wLo = WRAPS.find(w => w.seg === (c + 7) % 8 && w.side > 0), wHi = WRAPS.find(w => w.seg === (c + 1) % 8 && w.side < 0);
   const profile = wLo || wHi;
@@ -437,7 +416,7 @@ function buildAisles(L) {
   const gates = [];
   for (const v of L.stairs) {
     // the dark pitch-wall gate — except where the mesh fence (Г, away Б6–Б7) carries its own steel gate
-    const inFence = v.u < 2 || (STANDS[v.seg].away && v.u >= v.seg + STANDS[v.seg].away[0] / STANDS[v.seg].ent.length - 0.01);
+    const inFence = v.u < 2 || (v.seg === AWAY_SECTION.seg && v.u >= v.seg + AWAY_SECTION.start - 0.01);
     const x = ovalPt(v.u, T1.d0).x;
     const aboveBench = v.seg === A_SEG && DUGOUT.bays.some(([x0, x1]) => x > x0 && x < x1);
     if (v.minRow == null && !inFence && !aboveBench) gates.push(v.u);
@@ -492,6 +471,102 @@ function buildMeshFences(L, runs, H = 2.8) {
   }
   [pm, gm].forEach(m => { m.instanceMatrix.needsUpdate = true; m.castShadow = true; grp.add(m); });
   return grp;
+}
+
+// The away mesh follows the local terrace height around the straight bay,
+// curved podium and raking side wall; its top rises with the seating slope.
+function buildAwayEnclosure(L) {
+  const group = new THREE.Group(); group.name = 'Away sector enclosure';
+  const A = AWAY_SECTION, w = WRAPS.find(p => p.seg === A.seg), rows = T1.rows;
+  const first = rows[w.frontRows], podiumY = rows[w.frontRows - 1].y;
+  const length = segLen(A.seg, 0), start = A.seg + A.start + A.fenceOffset / length;
+  group.userData = { startU: start, height: A.fenceHeight, homeBoundary: A.seg + A.start };
+  const floorAt = d => { for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) return rows[i].y; return T1.y0; };
+  const slopeAt = d => {
+    for (let i = rows.length - 1; i >= 0; i--) if (d >= rows[i].d - 1e-6) {
+      const next = rows[i + 1]; return rows[i].y + (next ? (next.y - rows[i].y) * (d - rows[i].d) / rows[i].T : 0);
+    }
+    return T1.y0;
+  };
+  // Blend down to the existing rear guard height over the final tread.
+  const heightAt = d => d > rows.at(-1).d
+    ? A.fenceHeight + (A.rearHeight - A.fenceHeight) * (d - rows.at(-1).d) / (N_BACK - rows.at(-1).d)
+    : A.fenceHeight;
+  const P = (u, d, y) => { const p = ovalPt(u, d); return new THREE.Vector3(p.x, y, p.z); };
+  const cornerU = d => A.seg + 1 + wrapEd(d, w) / segLen(A.seg + 1, d);
+  const entrance = L.voms.find(v => v.seg === A.seg && v.u > start && v.u < A.seg + 1);
+  const gatePoint = P(entrance.u, T1.d0, T1.y0);
+  const point = (u, d, bottom, top) => ({ base: P(u, d, bottom), top });
+  const left = [], front = [], side = [], back = [];
+  for (const d of [...rows.map(r => r.d), N_BACK]) left.push(point(start, d, floorAt(d), slopeAt(d) + heightAt(d)));
+  const podiumStart = A.seg + 1 - w.frontS / length;
+  const frontUs = [...new Set([start, podiumStart, A.seg + 1,
+    ...Array.from({ length: 25 }, (_, k) => start + (A.seg + 1 - start) * k / 24)])].sort((a, b) => a - b);
+  for (const u of frontUs) {
+    // Keep the change in podium level vertical, without stretching a panel across it.
+    if (u === podiumStart) front.push(point(u, T1.d0, T1.y0, T1.y0 + A.fenceHeight));
+    const y = u < podiumStart ? T1.y0 : podiumY; front.push(point(u, T1.d0, y, y + A.fenceHeight));
+  }
+  for (let k = 1; k <= 24; k++) {
+    const d = T1.d0 + (first.d - T1.d0) * k / 24;
+    front.push(point(cornerU(d), d, podiumY, Math.max(podiumY, slopeAt(d)) + A.fenceHeight));
+  }
+  for (const d of [...rows.slice(w.frontRows).map(r => r.d), N_BACK]) side.push(point(cornerU(d), d, slopeAt(d) + 1.05, slopeAt(d) + heightAt(d)));
+  for (let k = 0; k <= 18; k++) back.push(point(start + (A.seg + 1 - start) * k / 18, N_BACK, T1.yEnd, T1.yEnd + A.rearHeight));
+  for (let k = 1; k <= 24; k++) back.push(point(A.seg + 1 + (cornerU(N_BACK) - A.seg - 1) * k / 24, N_BACK, T1.yEnd, T1.yEnd + A.rearHeight));
+
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d'); ctx.fillStyle = '#e0e4e2'; ctx.fillRect(0, 0, 1.8, 64); ctx.fillRect(0, 0, 64, 1.8);
+  const texture = new THREE.CanvasTexture(canvas); texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.encoding = THREE.sRGBEncoding; texture.anisotropy = 8;
+  const net = std(0xc4cccd, 0.76, 0.25, { map: texture, transparent: true, opacity: 0.58, alphaTest: 0.025, depthWrite: false, side: THREE.DoubleSide });
+  const steel = std(0xa9b5b8, 0.58, 0.6), posts = [], cables = [], M = new THREE.Matrix4();
+  const uniquePosts = new Set();
+  const post = (p, top) => {
+    if (Math.hypot(p.x - gatePoint.x, p.z - gatePoint.z) < 0.82) return;
+    const key = `${p.x.toFixed(2)},${p.z.toFixed(2)}`; if (uniquePosts.has(key)) return; uniquePosts.add(key);
+    posts.push({ p, height: top + 0.06 - p.y });
+  };
+  for (const [name, points] of [['Б boundary', left], ['front', front], ['corner side', side], ['rear', back]]) {
+    const positions = [], uv = [], indices = [], distances = [0];
+    for (let k = 0; k < points.length; k++) {
+      const { base: p, top } = points[k];
+      if (k) distances.push(distances[k - 1] + Math.hypot(p.x - points[k - 1].base.x, p.z - points[k - 1].base.z));
+      positions.push(p.x, p.y, p.z, p.x, top, p.z);
+      uv.push(distances[k] / A.meshCell, p.y / A.meshCell, distances[k] / A.meshCell, top / A.meshCell);
+      if (k) {
+        const b = (k - 1) * 2; indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        const { base: a, top: previousTop } = points[k - 1];
+        cables.push([new THREE.Vector3(a.x, previousTop, a.z), new THREE.Vector3(p.x, top, p.z), 0.025]);
+        if (Math.min(previousTop - a.y, top - p.y) > 1.1) cables.push([a.clone().add(new THREE.Vector3(0, 1.1, 0)), p.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.025]);
+      }
+    }
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geometry.setIndex(indices); geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, net); mesh.name = `Away ${name} net`; group.add(mesh);
+    const end = distances.at(-1), count = Math.ceil(end / A.postSpacing);
+    for (let i = 0; i <= count; i++) {
+      const distance = end * i / count; let k = 1; while (k < distances.length - 1 && distances[k] < distance) k++;
+      const f = (distance - distances[k - 1]) / (distances[k] - distances[k - 1]);
+      const a = points[k - 1], b = points[k], p = a.base.clone().lerp(b.base, f);
+      if (name === 'Б boundary') p.y = Math.min(a.base.y, b.base.y);
+      post(p, a.top + (b.top - a.top) * f);
+    }
+  }
+  for (const sign of [-1, 1]) post(P(entrance.u + sign * 0.85 / length, T1.d0, T1.y0), T1.y0 + A.fenceHeight);
+  const uprights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.045, 1, 10), steel, posts.length);
+  uprights.name = 'Away enclosure posts';
+  posts.forEach(({ p, height }, i) => uprights.setMatrixAt(i, M.makeScale(1, height, 1).setPosition(p.x, p.y + height / 2, p.z)));
+  const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, cables.length); ties.name = 'Away enclosure perimeter rails';
+  cables.forEach(([a, b, width], i) => ties.setMatrixAt(i, beamMatrix(a, b, width, width, M)));
+  for (const mesh of [uprights, ties]) { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = true; group.add(mesh); }
+  // A mesh gate marks the pitch access at the foot of the straight entrance stair.
+  const gate = new THREE.Group(); gate.name = 'Away pitch access gate'; gate.userData.u = entrance.u; group.add(gate);
+  for (const [du, y, width, height] of [[-0.75 / length, 1.15, 0.065, 2.3], [0.75 / length, 1.15, 0.065, 2.3], [0, 2.3, 1.56, 0.065], [0, 1.05, 1.5, 0.05]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.07), steel);
+    placeOne(m, entrance.u + du, T1.d0 - 0.04, T1.y0 + y); gate.add(m);
+  }
+  return group;
 }
 
 // A low silver mesh return follows the terrace and the Г | В seating rake.
@@ -684,12 +759,12 @@ function buildFrontTerrace(seg, n, doorF, L) {
 }
 
 // ─── FLOOR 1 OF THE MAIN STAND: BAR + CATERING (open to every sector-А ticket) ─────────
-// Behind the glazing: long bar counters against the warm back wall with bottle shelves, high tables
-// with stools, warm pendant lights; at the slab edge a standing terrace with drink ledges on the rail.
+// Recessed behind the top seats; the outside reads as a narrow dark window band.
 function buildCatering() {
   const grp = new THREE.Group(), M = new THREE.Matrix4(), C = CATER, SL = segLen(A_SEG, C.glass);
   const span = u => u > A_SEG + 0.03 && u < A_SEG + 0.97;
-  const bars = [], shelves = [], tables = [], stools = [], lamps = [], ledges = [];
+  grp.name = 'Recessed catering lounge';
+  const bars = [], shelves = [], tables = [], stools = [];
   for (let k = 0; k < 7; k++) {                                  // seven bar counters, 9 m long, along the back wall
     const uc = A_SEG + (k + 0.5) / 7, w = 9;
     bars.push([uc, C.back - 1.1, C.floor + 0.55, w, 1.1, 0.7]);
@@ -699,24 +774,12 @@ function buildCatering() {
     const u = A_SEG + x / SL; if (!span(u)) continue;
     tables.push([u, C.glass + 1.6, C.floor + 1.05, 0.7, 0.06, 0.7], [u, C.glass + 1.6, C.floor + 0.52, 0.08, 1.04, 0.08]);
     for (const o of [-0.55, 0.55]) stools.push([u + o / SL, C.glass + 1.6, C.floor + 0.38, 0.38, 0.76, 0.38]);
-    lamps.push([u, C.glass + 2.4, C.ceil - 0.35, 0.45, 0.25, 0.45]);
   }
-  for (let x = 1.5; x < SL - 1.5; x += 6) { const u = A_SEG + x / SL; if (span(u)) ledges.push([u, C.front + 0.32, C.floor + 1.08, 4.5, 0.05, 0.3]); }
   const mk = (list, mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length); list.forEach((a, i) => placeBox(m, i, ...a, M)); m.instanceMatrix.needsUpdate = true; grp.add(m); };
   mk(bars, std(0x3a2a22, 0.5, 0.1));                              // dark-wood bar counters
-  mk(shelves, new THREE.MeshBasicMaterial({ color: lin(0xd9b77a) })); // lit bottle shelves
+  mk(shelves, std(0x292d30, 0.8));
   mk(tables, std(0x26282c, 0.4, 0.5));
   mk(stools, std(0xc8102e, 0.5));                                 // red stools
-  mk(lamps, new THREE.MeshBasicMaterial({ color: lin(0xffe2a8) })); // warm pendants
-  mk(ledges, std(0xf1efea, 0.5));                                 // drink ledges on the terrace rail
-  // "БАР · BAR" signs hanging just inside the glass
-  const t = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#c8102e'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = '800 34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('БАР · BAR', 128, 34); const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx; })();
-  for (const f of [0.18, 0.5, 0.82]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
-    placeOne(m, A_SEG + f, C.glass + 0.25, C.ceil - 0.55); m.rotation.y += Math.PI; grp.add(m);
-  }
   return grp;
 }
 
@@ -879,7 +942,10 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const endCap = new THREE.ShapeGeometry(new THREE.Shape([[T1.d0, 0], [T1.d0, yTop], [dB, yTop], [dB, 0]].map(([d, y]) => new THREE.Vector2(d, y))));
   { const P = endCap.attributes.position; for (let i = 0; i < P.count; i++) { const p = ovalPt(sd < 0 ? g0 + wq / SL : g0 + 1 - wq / SL, P.getX(i)); P.setXYZ(i, p.x, P.getY(i), p.z); } endCap.computeVertexNormals(); }
   grp.add(new THREE.Mesh(endCap, new THREE.MeshStandardMaterial({ color: lin(0xd9d6cf), roughness: 0.85, side: THREE.DoubleSide })));
-  const pd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.06), dark); placeOne(pd, sd < 0 ? g0 + 0.72 * wq / SL : g0 + 1 - 0.72 * wq / SL, T1.d0 - 0.03, 1.15); grp.add(pd);
+  if (!w.returnDoor) {
+    const pd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.06), dark);
+    placeOne(pd, sd < 0 ? g0 + 0.72 * wq / SL : g0 + 1 - 0.72 * wq / SL, T1.d0 - 0.03, 1.15); grp.add(pd);
+  }
   if (w.baseE > 0) {
     // The shorter front platform turns into the corner and supports the first fanned seating row.
     const edge = [], contour = [], wallPos = [], wallIdx = [];
@@ -891,6 +957,36 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
     }
     for (let k = 1; k <= 12; k++) { const p = ovalPt(uAt(E(dS) * (1 - k / 12), dS), dS); contour.push(new THREE.Vector2(p.x, -p.z)); }
     const material = new THREE.MeshStandardMaterial({ color: cTop, roughness: 0.86, side: THREE.DoubleSide });
+    if (w.returnDoor) {
+      const distance = [0];
+      for (let k = 1; k < edge.length; k++) distance.push(distance[k - 1] + Math.hypot(edge[k].x - edge[k - 1].x, edge[k].z - edge[k - 1].z));
+      const door = w.returnDoor, centre = distance.at(-1) * door.at, lo = centre - door.width / 2, hi = centre + door.width / 2;
+      const pointAt = s => {
+        let k = 1; while (k < distance.length - 1 && distance[k] < s) k++;
+        const f = (s - distance[k - 1]) / (distance[k] - distance[k - 1]);
+        return new THREE.Vector3(edge[k - 1].x, 0, edge[k - 1].z).lerp(new THREE.Vector3(edge[k].x, 0, edge[k].z), f);
+      };
+      const cuts = [...distance, lo, hi].sort((a, b) => a - b); wallPos.length = wallIdx.length = 0;
+      for (let k = 1; k < cuts.length; k++) {
+        const a = pointAt(cuts[k - 1]), b = pointAt(cuts[k]), mid = (cuts[k - 1] + cuts[k]) / 2;
+        const bottom = mid > lo && mid < hi ? door.height : 0, base = wallPos.length / 3;
+        wallPos.push(a.x, bottom, a.z, a.x, yTop, a.z, b.x, bottom, b.z, b.x, yTop, b.z);
+        wallIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+      const a = pointAt(lo), b = pointAt(hi), tangent = b.clone().sub(a).normalize();
+      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x), mid = a.clone().add(b).multiplyScalar(0.5);
+      const doorway = new THREE.Group(); doorway.name = 'Away podium access doorway';
+      doorway.userData = { centre: mid.toArray(), normal: normal.toArray(), width: door.width, height: door.height }; grp.add(doorway);
+      const part = (name, offset, y, width, height, depth, mat, inset = 0.13) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat); mesh.name = name;
+        mesh.position.copy(mid).addScaledVector(tangent, offset).addScaledVector(normal, -inset); mesh.position.y = y;
+        mesh.rotation.y = Math.atan2(normal.x, normal.z); mesh.castShadow = mesh.receiveShadow = true; doorway.add(mesh);
+      };
+      part('Away podium doorway interior', 0, door.height / 2, door.width, door.height, 0.035, dark, 0.28);
+      for (const side of [-1, 1]) part('Away podium doorway jamb', side * (door.width / 2 + 0.035), door.height / 2, 0.07, door.height, 0.36, material);
+      part('Away podium doorway lintel', 0, door.height + 0.06, door.width + 0.14, 0.12, 0.36, material);
+      part('Away podium doorway threshold', 0, 0.025, door.width + 0.14, 0.05, 0.5, material, 0);
+    }
     const landing = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(contour)).rotateX(-Math.PI / 2), material);
     landing.name = `${STANDS[g0].sector} corner landing return`; landing.position.y = yTop; landing.castShadow = landing.receiveShadow = true; grp.add(landing);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(wallPos, 3)); geo.setIndex(wallIdx); geo.computeVertexNormals();
@@ -1042,12 +1138,30 @@ function buildVomitories(L) {
 // ─── SKYBOX GLASS BAND ────────────────────────────────────────────────────────
 function buildSkyGlass() {                         // glass only along sector А
   const us = { us: uSamples(28, SKY_SEG, 1) }, grp = new THREE.Group();
-  // lounge glazing: dark, reflective solar-control glass — from outside / above in daylight the two
-  // hospitality floors read as one dark glass band (aerial photo, Dec 2026); the lit lounge still shows through
-  grp.add(new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L => path([[L.glass, L.floor + 0.05], [L.glass, L.ceil - 0.05]], lin(0xffffff))), us),
-    std(0x22323a, 0.04, 0.55, { transparent: true, opacity: 0.55, vertexColors: true, depthWrite: false, envMapIntensity: 1.3 })));
-  grp.add(new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L => path([[L.front + 0.12, L.floor + 0.45], [L.front + 0.12, L.floor + 1.05]], lin(0xffffff))), us),   // glass rail on the slab edge
-    std(COL.glass, 0.05, 0.2, { transparent: true, opacity: 0.22, vertexColors: true, depthWrite: false })));
+  grp.name = 'Hospitality glazing';
+  const windows = new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L =>
+    path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - (L.k >= 0 ? 0.85 : 0.12)]], lin(0xffffff))), us),
+    std(0x7598ad, 0.055, 0.82, { transparent: true, opacity: 0.87, vertexColors: true, depthWrite: false, envMapIntensity: 1.25 }));
+  windows.name = 'Dark hospitality windows'; grp.add(windows);
+  const spandrels = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.glass - 0.025, L.ceil - 0.85], [L.glass - 0.025, L.ceil]], lin(0xffffff))), us), std(0x252c33, 0.72, 0.25, { vertexColors: true }));
+  spandrels.name = 'Hospitality dark spandrels'; grp.add(spandrels);
+  const rail = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.1]], lin(0xffffff))), us),
+    std(0xa3c5d7, 0.055, 0.25, { transparent: true, opacity: 0.24, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
+  rail.name = 'Clear balcony balustrades'; grp.add(rail);
+  const frosted = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.front + 0.095, L.sill], [L.front + 0.095, L.floor + 0.43]], lin(0xffffff))), us),
+    std(0xccdfe0, 0.52, 0.12, { transparent: true, opacity: 0.86, vertexColors: true, side: THREE.DoubleSide }));
+  frosted.name = 'Balcony frosted lower glass'; grp.add(frosted);
+  // Fine panel joints remain visible at an oblique angle without bulky rail posts.
+  const joints = [], length = segLen(A_SEG, VIP_LEVELS[0].front), count = Math.ceil(length / 1.4);
+  for (const L of VIP_LEVELS) for (let k = 0; k <= count; k++)
+    joints.push([A_SEG + k / count, L.front + 0.1, L.floor + 0.61, 0.009, 0.98, 0.025]);
+  const seams = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    std(0x66838b, 0.35, 0.5, { transparent: true, opacity: 0.5 }), joints.length);
+  const M = new THREE.Matrix4(); joints.forEach((j, i) => placeBox(seams, i, ...j, M));
+  seams.name = 'Balcony glass panel joints'; seams.instanceMatrix.needsUpdate = true; grp.add(seams);
   return grp;
 }
 

@@ -110,7 +110,7 @@ export function createUI(h) {
     chosen: '<button class="go" data-a="ok">Confirm ticket</button><button class="keep2 vw" data-a="view">Another view</button><button class="keep2" data-a="re">Change</button>',
   };
   const VIP_HINT = {
-    offer: '8 padded armchairs + an open glazed lounge',
+    offer: 'Padded balcony seating + a glazed lounge',
     pick: 'Pick your armchair — free ones light up orange',
   };
 

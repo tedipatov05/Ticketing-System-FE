@@ -121,13 +121,44 @@ try {
   await click('#cart [data-a="clear"]');
   await click('#crumbs [data-l="stadium"]');
 
+  // Exercise both resized away blocks through the real picker, including the corner fan.
+  await page.evaluate(async () => {
+    const { camStand } = await import('/src/layout.js'), S = window.__stadium, view = camStand(S.L, 4);
+    S.camera.position.set(...view.eye); S.camera.lookAt(...view.target); S.camera.fov = view.fov; S.camera.updateProjectionMatrix();
+    S.renderer.render(S.scene, S.camera);
+  });
+  const clickAway = async number => {
+    const point = await page.evaluate(async number => {
+      const THREE = await import('three'), S = window.__stadium, b = S.L.blocks.find(b => b.num === number);
+      const row = b.rows[13].map(i => S.L.seats[i]).filter(s => !s.sold), seat = row[Math.floor(row.length / 2)];
+      const p = new THREE.Vector3(seat.x, seat.y + 0.6, seat.z).project(S.camera);
+      return { x: (p.x + 1) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+    }, number);
+    assert(point.x > 0 && point.x < 1500 && point.y > 0 && point.y < 950, 'Away seat outside camera');
+    await page.mouse.click(point.x, point.y); await settle();
+  };
+  await clickAway('Б6'); // stand
+  await clickAway('Б6'); // block
+  await clickAway('Б6'); // seat
+  assert.equal(await page.$$eval('#cart .ci', nodes => nodes.length), 1);
+  await click('#crumbs [data-l="stand"]');
+  await clickAway('Б7');
+  await clickAway('Б7');
+  const awayItems = await page.$$eval('#cart .ci', nodes => nodes.map(n => n.textContent));
+  assert.equal(awayItems.length, 2);
+  assert(awayItems.some(t => t.includes('Б6')) && awayItems.some(t => t.includes('Б7')), 'Away blocks selected incorrectly');
+  await click('#cart [data-a="clear"]');
+  await click('#crumbs [data-l="stadium"]');
+
   // Clean detail views of the current geometry, after restoring the normal seat colours.
   await page.addStyleTag({ content: 'body > :not(canvas):not(script){display:none!important}' });
   for (const view of [
     { name: '10-corner-g-v', eye: [34,14,19], target: [67,7,46], fov: 58 },
     { name: '11-corner-v-b', eye: [-34,14,19], target: [-67,7,46], fov: 58 },
     { name: '12-dugouts', eye: [25,2.5,-35.5], target: [16,0.15,-42], fov: 60 },
-    { name: '13-away-corner', eye: [-35,10,-15], target: [-68,7,-40], fov: 60 },
+    { name: '13-away-corner', eye: [-32,14,-47], target: [-73,8,-35], fov: 43 },
+    { name: '14-sector-a-skyboxes', eye: [0,30,1], target: [0,6.5,-48], fov: 46 },
+    { name: '15-premium-skybox-seats', eye: [19.5,10.25,-51], target: [17.55,9.16,-55.6], fov: 43 },
   ]) {
     await page.evaluate(view => {
       const S = window.__stadium; S.roof.setOpacity(1); S.boards.visible = true;
@@ -138,7 +169,7 @@ try {
     console.log('Captured ' + view.name);
   }
   assert.deepEqual(errors, [], 'Browser errors');
-  console.log('13 screenshots refreshed; seat selection, VIP upgrade and order summary checked.');
+  console.log('15 screenshots refreshed; regular and away seat selection, VIP upgrade and order summary checked.');
 } finally {
   await browser.close();
 }

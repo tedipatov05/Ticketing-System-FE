@@ -90,6 +90,7 @@ async function main() {
   // Instanced meshes are culled by the bounding sphere of ONE instance at the origin in three r128, so aisles, tunnels,
   // armchairs, trusses, fins … vanished whenever the pitch centre left the view (every close camera). Draw them always.
   scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+  sky.bakeReflection(renderer);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
 
   // legend
@@ -158,6 +159,7 @@ async function main() {
     facade.bandMat.emissive = lin(on ? 0xd0142e : 0x000000);
     facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
     renderer.toneMappingExposure = on ? 1.15 : 0.92;
+    sky.bakeReflection(renderer, on);
     renderer.shadowMap.needsUpdate = true; forced = true;
     document.getElementById('night-btn').textContent = on ? '☀ Day' : '☾ Night';
   }

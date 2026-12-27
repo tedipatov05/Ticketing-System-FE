@@ -58,10 +58,9 @@ export const DUGOUT_FRONT_Z = DUGOUT.floorFrontZ + DUGOUT.stepDepth * DUGOUT.ste
 export const PLAYER_TUNNEL = { halfWidth: 2.15, backZ: -(BHW + T1.rows[5].d) + 0.12, frontZ: -(PW / 2 + 2.0), eaveY: 2.35, ridgeY: 2.68 };
 
 // ─── SECTOR А, THE MAIN STAND (its own cross-section, from the Nov 2026 photos) ────
-// Lower seating of A_ROWS rows → walkway → then TWO hospitality floors stacked, each:
-// a light slab edge with a solid balustrade, outdoor rows of padded armchairs, and a
-// continuous glazed lounge behind (no walls between the boxes — lit vertical strips and
-// TVs only). The second slab carries the LED ribbon. Then the roof's front slab.
+// Lower seating → low recessed catering windows → two hospitality balconies.
+// The close-up has two stepped seat rows below, one above, dark structural bays,
+// pale slab edges and a central enclosure interrupting the upper seating.
 // The 20 executive skyboxes are 10 per floor along the lounges.
 export const A_SEG = 6, A_ROWS = 14;
 // photos: the entrances open ON the stair aisles (white walls, steps running down from them) —
@@ -75,22 +74,20 @@ export const A_LAYOUT = { crossRow: -1, vom: { hw: 1.3, stairs: { side: [1, 2, 3
   ent: { side: [[1, 'H'], [3, 'M'], [5, 'L'], [7, 'H']] } } };
 const A_LAST = T1.rows[A_ROWS - 1];
 export const BAL_F = A_LAST.d + A_LAST.T + 1.2;   // front edge of the first slab
-export const LOUNGE_H = 3.0, LOUNGE_D = 5.0, SLAB = 0.7, OUT_ROW = 2.2, STEP_BACK = 1.0;
-// one entry per floor: slab edge d, floor y, glass line d, ceiling y, back wall d
-// floor n above the lower seating (0, 1, 2), each stepped back a little
-const hospLevel = (n, k) => {
-  const front = BAL_F + n * STEP_BACK, floor = A_LAST.y + 1.1 + n * (LOUNGE_H + SLAB);
-  return { k, n, front, floor, glass: front + OUT_ROW, ceil: floor + LOUNGE_H, back: front + OUT_ROW + LOUNGE_D };
-};
-// Floor 1 (user, 2026-12-13): the public bar + catering lounge — every sector-А ticket holder can walk
-// in for drinks and food — with a standing terrace at the slab edge. The skyboxes are ONE FLOOR HIGHER:
-// floors 2 and 3 (the frontal photo shows three glazed bands above the lower seating).
-export const CATER = hospLevel(0, -1);
-export const VIP_LEVELS = [0, 1].map(k => hospLevel(k + 1, k));
-export const VIP_SEATS_PER_ROW = 14, VIP_SEAT_ROWS = [2, 1];
+export const LOUNGE_H = 4.25, LOUNGE_D = 5.0, SLAB = 0.45, OUT_ROW = 2.65, STEP_BACK = 0.8;
+// Most of the catering room is behind the seating, with only its upper windows exposed.
+export const CATER = { k: -1, n: 0, front: BAL_F, floor: A_LAST.y - 1.1,
+  sill: A_LAST.y + 0.12, glass: BAL_F + 0.55, ceil: A_LAST.y + 1.55, back: BAL_F + 7.2 };
+export const VIP_LEVELS = [0, 1].map(k => {
+  const front = BAL_F - 0.15 + k * STEP_BACK, floor = CATER.ceil + SLAB + k * (LOUNGE_H + SLAB);
+  return { k, n: k + 1, front, floor, sill: floor + 0.12, glass: front + OUT_ROW,
+    ceil: floor + LOUNGE_H, back: front + OUT_ROW + LOUNGE_D };
+});
+export const VIP_SEATS_PER_ROW = 16, VIP_SEAT_ROWS = [2, 1];
+export const VIP_CENTRAL = { halfWidth: 5.0, clearance: 0.25, frontOffset: -0.35, drop: 0.85 };
 export const SKY_COUNT = 20, SKY_PER_LEVEL = 10;  // 20 executive skyboxes, 10 per floor
 export const SKY_SEG = A_SEG;
-export const BAL_Y = CATER.floor;                 // kept for the raking end wall (lowest hospitality floor)
+export const BAL_Y = A_LAST.y + 1.1;              // existing corner bridge and raking end-wall datum
 
 // No horizontal cross-aisle (removed): entrances open straight onto the stair aisles.
 export const TIER_LAYOUT = [
@@ -102,7 +99,8 @@ export const TIER_LAYOUT = [
 export const layoutFor = seg => seg === A_SEG ? A_LAYOUT : TIER_LAYOUT[0];
 
 export const N_BACK = T1.dEnd + 1.2;                         // concourse wall behind the last row
-export const BOWL_TOP = Math.max(T1.yEnd + 3.0, VIP_LEVELS[1].ceil + 1.2);   // top of the stands (both profiles)
+// Keep the common roof datum independent of the main stand's recessed hospitality floors.
+export const BOWL_TOP = Math.max(T1.yEnd + 3.0, A_LAST.y + 12.7);
 export const BOWL_DEPTH = Math.max(VIP_LEVELS[1].back, N_BACK) + 1.5;        // back of the bowl
 
 // Continuous roof over every seat: from just outside the facade to in front of row 1.
@@ -111,6 +109,11 @@ export const ROOF_DO = BOWL_DEPTH + 4.5, ROOF_DI = -1;        // outer / inner e
 // between the stands and the roof steel, like the match photos — the trusses no longer hang down in front of the screens.
 export const ROOF_LIFT = 4.0;
 export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF_LIFT;  // outer / inner edge height
+
+// Away photo: a short straight bay beside Б, opening out into the large corner fan.
+// Its two bookable blocks and its physical enclosure use the same boundary.
+export const AWAY_SECTION = { seg: 4, start: 0.765, split: 0.97, fenceOffset: 0.52,
+  fenceHeight: 2.4, rearHeight: 1.8, postSpacing: 3.2, meshCell: 0.22 };
 
 // ─── STANDS / SECTORS ───────────────────────────────────────────────────────────
 // 8 stands = the 8 perimeter segments (4 straights, 4 corners), grouped into the four
@@ -123,7 +126,7 @@ export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF
 //   4: −x end, 5: (−x,−z) corner, 6: −z side, 7: (+x,−z) corner.
 // The two corners beside the main stand have NO seats (photos): they are open vehicle
 // access corners for team buses and ambulances. The away fans are Б6–Б7, the two blocks
-// of the Б end nearest the main stand, behind glass segregation fences.
+// of the Б end nearest the main stand, inside a mesh enclosure.
 // SECTIONS (blocks) — sized from the official capacities (≈ 700–900 seats a section; Б has at least
 // Б1–Б7 since the away fans are "Б6 and Б7"): А 4, В 6, Г 7, Б 7. Each section has ONE entrance with
 // its staircase through the middle; plain staircases separate the sections (this reproduces the main
@@ -154,17 +157,14 @@ export const STANDS = [
   { seg: 3, id: 'V2', sector: 'В', label: 'Sector В',     sub: 'Corner',              kind: 'corner', gate: 'В2', ent: ['G', 'G'],
     entAt: [[0.42, 'G', { stairsAbove: false, flank: 0, seatClearance: 0.25 }]], plainAt: [0.18, 0.68], edgeAisles: false,
     bounds: [0, 0.42, 1], frontPlatform: 7, frontChamfer: [0.12, 0.88], doorF: 0.64, openBack: true },
-  // Б (aerial photo, Dec 2026, re-read): 7 blocks, a staircase on every block border; THREE entrances
-  // (red sign boxes, same height) — 1/7 and 3/7 for the home fans, 6/7 between Б6 and Б7 for the away
-  // fans; the glass fence runs on the plain stair at 5/7 (home | away). The А-side end has the same
-  // design as Г's (white block, upper rows wrapping into the corner over a raking wall); open back.
+  // Б: two home entrances, then the narrower away bay and its corner entrance.
+  // A fenced stair separates home seating from Б6; Б7 fans into the raised А-side corner.
   // Away = Б6–Б7, RED seats like the rest (photo).
   { seg: 4, id: 'B',  sector: 'Б', label: 'Sector Б',     sub: 'Home end',            kind: 'end',    gate: 'Б1', away: [5, 6], ent: ['G', 'G', 'G', 'G', 'G', 'G', 'G'],
     // no aisle between Б2|Б3 and Б4|Б5 (photo): those are block borders only, the seats run straight across
-    // Mirror Г's corner entrance and adjacent straight aisle across the pitch.
-    // The raised front rows, side flights and upper aisle share the same profile; blocks remain Б6–Б7.
-    entAt: [[1 / 7, 'G'], [3 / 7, 'G'], [0.88, 'G'], [0.94, 'G', { u: 5.34, minRow: 5 }]], plainAt: [5 / 7],
-    bounds: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1], openBack: true },
+    // Б6 contains the straight entrance; Б7 contains the curved return and its own entrance.
+    entAt: [[1 / 7, 'G'], [3 / 7, 'G'], [0.88, 'G'], [0.94, 'G', { u: 5.34, minRow: 5 }]], plainAt: [AWAY_SECTION.start],
+    bounds: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, AWAY_SECTION.start, AWAY_SECTION.split, 1], openBack: true },
   { seg: 5, id: 'X1', sector: '',  label: 'Vehicle access', sub: 'Buses · ambulances', kind: 'corner', open: true },
   // А (frontal photo, Dec 2026), from the Б end: staircases at 0.117 · 0.234 · 0.292 · 0.425 · 0.572 ·
   // 0.766 · 0.874 of the stand; spectator entrances only at 0.117, 0.292 and 0.874, all at the TOP of the
@@ -193,7 +193,7 @@ export const HOME_FENCE = { u: 2, clearance: 0.4, height: 2.2, postSpacing: 2.4 
 export const OPEN_BACK_N = 5;   // Г, В and Б (segments 0–4)
 export const G_WRAP = { seg: 0, frontRows: 5, frontS: 0.12 * 2 * (BHW - BCR) - AISLE_HW, baseE: 9, topE: 28, wall: 0.45, aisle: 0.3, edgeStair: false, straightCut: true };
 // The away corner in Б mirrors Г beside the other end of А.
-export const WRAPS = [{ ...G_WRAP, side: -1 }, { ...G_WRAP, seg: 4, side: 1 }];
+export const WRAPS = [{ ...G_WRAP, side: -1 }, { ...G_WRAP, seg: 4, side: 1, returnDoor: { at: 0.62, width: 1.9, height: 2.3 } }];
 export const wrapAt = seg => WRAPS.find(w => w.seg === seg) || null;
 export function wrapEd(d, profile = G_WRAP) {
   const d0 = T1.rows[profile.frontRows].d, base = profile.baseE;
@@ -219,7 +219,7 @@ export const COL = {
   seatRed:   0xd2171d,   // ЦСКА red seats
   seatWhite: 0xf1eee8,   // white lettering
   seatPress: 0xd2171d,   // press seats: red like the rest (close-up photo), tucked under the red desks
-  seatAway:  0xd2171d,   // away section Б6–Б7: red like every other seat (photo); glass fences set it apart
+  seatAway:  0xd2171d,   // away section Б6–Б7: red seats within the mesh enclosure
   seatTaken: 0x9c9a97,   // taken seats go grey (block view)
   seatGrey:  0xb9b7b3,   // "seats go grey, yours stays orange"
   pick:      0xff7a1a,   // the orange of the choice (guide Ch.06)
