@@ -885,8 +885,20 @@ export function buildSkyboxes(scene) {
     width - 0.65, 2.5, 0.025, std(0x0b191e, 0.15, 0.45));
   boxMesh('Upper central enclosure sill', A_SEG + 0.5, front - 0.18, bottom + 0.25, width + 0.15, 0.15, 0.4);
   scene.add(structure);
-  const g = chairGeometry();
-  const chairMesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.05 }), chairs.length);
+  const parts = chairGeometry();
+  // Fine matte upholstery grain; the sculpted pads carry the larger highlights.
+  const grain = canvasTex(128, 128, (g, w, h) => {
+    const random = makeRnd(527), pixels = g.createImageData(w, h);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const shade = 172 + Math.floor(random() * 38);
+      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = shade; pixels.data[i + 3] = 255;
+    }
+    g.putImageData(pixels, 0, 0);
+  });
+  grain.encoding = THREE.LinearEncoding; grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(5, 5);
+  const chairMesh = new THREE.InstancedMesh(parts.upholstery, new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.86, roughnessMap: grain, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.7,
+  }), chairs.length);
   chairMesh.name = 'Hospitality armchairs';
   const free = lin(COL.leather), taken = lin(COL.chairTaken);
   const base = (i, availability = true) => availability && chairs[i].taken ? taken : free;
@@ -897,8 +909,19 @@ export function buildSkyboxes(scene) {
     chairMesh.setColorAt(i, base(i, false));
   });
   chairMesh.instanceMatrix.needsUpdate = true; chairMesh.instanceColor.needsUpdate = true;
-  chairMesh.castShadow = true;
+  chairMesh.castShadow = chairMesh.receiveShadow = true;
   scene.add(chairMesh);
+  // Keep crests white and mounting frames graphite when an armchair is highlighted or sold.
+  for (const [name, geometry, material] of [
+    ['Hospitality chair mounting frames', parts.frame, std(0x262b2e, 0.58, 0.45)],
+    ['Hospitality embroidered crests', parts.crest, std(0xffffff, 0.95, 0, {
+      map: crestTex(), transparent: true, alphaTest: 0.15, depthWrite: false,
+    })],
+  ]) {
+    const detail = new THREE.InstancedMesh(geometry, material, chairs.length); detail.name = name;
+    detail.instanceMatrix = chairMesh.instanceMatrix; detail.castShadow = name.includes('frames');
+    detail.receiveShadow = true; scene.add(detail);
+  }
   // one warm light that moves to the box being chosen, so the leather reads behind the glass
   // (always in the scene: adding/removing lights would recompile every material)
   const light = new THREE.PointLight(lin(0xffd9a0), 0, 16, 1.6);
@@ -907,27 +930,85 @@ export function buildSkyboxes(scene) {
     if (!box) { light.intensity = 0; return; }
     const p = ovalPt(box.u, box.L.front + 1.2); light.position.set(p.x, box.L.ceil - 0.5, p.z); light.intensity = 2.2;
   };
-  return { boxes, chairs, chairMesh, chairBase: base, lightOn };
+  // Capture the opposite stand in the lounge glass. Cache one small cubemap for each
+  // lighting mode, so reflections add no scene renders while choosing seats.
+  const reflections = new Map();
+  const bakeReflection = (renderer, night = false) => {
+    const glazing = scene.getObjectByName('Hospitality glazing');
+    const windows = glazing.getObjectByName('Dark hospitality windows');
+    if (!reflections.has(night)) {
+      const type = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
+        ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      const target = new THREE.WebGLCubeRenderTarget(256, { type });
+      const probe = new THREE.CubeCamera(0.15, 4000, target), L = VIP_LEVELS[0];
+      const point = ovalPt(A_SEG + 0.5, L.glass - 0.1);
+      probe.position.set(point.x, L.floor + 2.1, point.z);
+      const visible = glazing.visible, toneMapping = renderer.toneMapping;
+      try {
+        glazing.visible = false; renderer.toneMapping = THREE.NoToneMapping;
+        scene.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; probe.update(renderer, scene);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        try { reflections.set(night, pmrem.fromCubemap(target.texture)); } finally { pmrem.dispose(); }
+      } finally {
+        target.dispose(); glazing.visible = visible; renderer.toneMapping = toneMapping;
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    windows.material.envMap = reflections.get(night).texture; windows.material.needsUpdate = true;
+  };
+  return { boxes, chairs, chairMesh, chairBase: base, lightOn, bakeReflection };
 }
 
+// Local +z faces the pitch. The reference chair has a broad tapered back, a separate
+// crest headrest, lumbar padding, a thick seat cushion and slim upholstered armrests.
 function chairGeometry() {
-  const pad = (w, h, depth) => new THREE.ExtrudeGeometry(rrS(w / 2, h / 2, 0.055),
-    { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 });
-  const parts = [
-    pad(0.48, 0.52, 0.095).rotateX(-Math.PI / 2).translate(0, 0.42, 0.02),
-    pad(0.48, 0.53, 0.1).rotateX(-0.12).translate(0, 0.68, -0.24),
-    ...[-1, 1].map(side => new THREE.BoxGeometry(0.045, 0.065, 0.44).translate(side * 0.275, 0.57, 0.01)),
-    ...[-1, 1].map(side => new THREE.BoxGeometry(0.04, 0.39, 0.06).translate(side * 0.17, 0.2, -0.07)),
-  ].map(p => p.index ? p.toNonIndexed() : p);
-  let n = 0; parts.forEach(p => n += p.attributes.position.count);
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-  let o = 0;
-  for (const p of parts) { pos.set(p.attributes.position.array, o); nor.set(p.attributes.normal.array, o); o += p.attributes.position.count * 3; }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.computeBoundingSphere();
-  return g;
+  const pad = (w, h, depth, radius = 0.035, bevel = 0.012) => new THREE.ExtrudeGeometry(
+    rrS(w / 2, h / 2, Math.min(radius, w / 2 - 0.003, h / 2 - 0.003)),
+    { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
+  const lean = g => g.rotateX(-0.12).translate(0, 0.82, -0.24);
+  const outline = new THREE.Shape();
+  outline.moveTo(-0.2, -0.37); outline.quadraticCurveTo(-0.225, -0.37, -0.228, -0.34);
+  outline.lineTo(-0.252, 0.3); outline.quadraticCurveTo(-0.256, 0.36, -0.205, 0.37);
+  outline.lineTo(0.205, 0.37); outline.quadraticCurveTo(0.256, 0.36, 0.252, 0.3);
+  outline.lineTo(0.228, -0.34); outline.quadraticCurveTo(0.225, -0.37, 0.2, -0.37); outline.closePath();
+  const shell = new THREE.ExtrudeGeometry(outline, { depth: 0.07, bevelEnabled: true,
+    bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 2, curveSegments: 5 });
+  const upholstered = [
+    [lean(shell), 0.8],
+    [lean(pad(0.414, 0.65, 0.063, 0.055).translate(0, -0.005, 0.077)), 1],
+    [lean(pad(0.335, 0.225, 0.042, 0.025).translate(0, 0.22, 0.149)), 0.82],
+    [lean(pad(0.337, 0.16, 0.026, 0.04).translate(0, -0.16, 0.145)), 0.95],
+    [pad(0.476, 0.52, 0.125, 0.06).rotateX(-Math.PI / 2).translate(0, 0.37, 0.055), 1],
+    // A rounded front roll gives the seat cushion a deep upholstered edge.
+    [pad(0.462, 0.078, 0.052, 0.033).translate(0, 0.438, 0.299), 0.92],
+    ...[-1, 1].map(side => [pad(0.046, 0.43, 0.05, 0.018, 0.008)
+      .rotateX(-Math.PI / 2).translate(side * 0.263, 0.59, 0.035), 0.8]),
+  ];
+  const frame = [-1, 1].flatMap(side => [
+    new THREE.BoxGeometry(0.045, 0.355, 0.065).translate(side * 0.168, 0.215, -0.075),
+    new THREE.BoxGeometry(0.072, 0.035, 0.42).translate(side * 0.168, 0.0175, -0.02),
+    new THREE.BoxGeometry(0.032, 0.22, 0.045).translate(side * 0.263, 0.48, -0.045),
+  ]);
+  frame.push(new THREE.BoxGeometry(0.53, 0.045, 0.075).translate(0, 0.36, -0.06));
+  const merge = entries => {
+    const position = [], normal = [], colors = [], geometry = new THREE.BufferGeometry();
+    for (const [source, shade = 1] of entries) {
+      const g = source.index ? source.toNonIndexed() : source;
+      position.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array);
+      for (let i = 0; i < g.attributes.position.count; i++) colors.push(shade, shade, shade);
+      if (g !== source) g.dispose(); source.dispose();
+    }
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    // Shared metre-based grain coordinates, small enough to read as upholstery.
+    const uv = [];
+    for (let i = 0; i < position.length; i += 3) uv.push(position[i], position[i + 1] + position[i + 2]);
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.computeBoundingBox(); geometry.computeBoundingSphere(); return geometry;
+  };
+  const crest = lean(new THREE.PlaneGeometry(0.145, 0.145).translate(0, 0.225, 0.204));
+  return { upholstery: merge(upholstered), frame: merge(frame.map(g => [g])), crest };
 }
 
 // ─── CONCOURSE WAYFINDING (IPA visualization: big red block names on white walls) ───

@@ -20,7 +20,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
   - "Find N together" picks the best free run of side-by-side seats.
   - A live "Your seats" panel shows each seat, its price and the total.
 - **View from your seat:** every ticket shows a rendered photo of what you will see, and you can sit down and look around.
-- **VIP skybox upgrade:** upgrade any seat to a leather armchair in one of 20 skyboxes on two hospitality floors, and mix regular and VIP seats in one order.
+- **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
 - **Day / night mode:** the louvre facade glows ЦСКА red at night.
 
@@ -29,6 +29,8 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 The gallery is captured from the current app. Booking screenshots use generated demo availability.
 
 ![Central sector А and the two skybox balconies](docs/screenshots/14-sector-a-skyboxes.jpg)
+
+![Premium skybox chairs with crest headrests and padded cushions](docs/screenshots/15-premium-skybox-seats.jpg)
 
 | Г–В corner and low dividing fence | В–Б corner and entrance 11 |
 | :---: | :---: |
@@ -56,7 +58,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 ### Refresh the gallery
 
-The capture script uses Chrome and the real booking controls to regenerate all 14 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
+The capture script uses Chrome and the real booking controls to regenerate all 15 images. It also checks selecting three adjacent seats, upgrading one to VIP and opening the order summary.
 
 ```bash
 cd tools

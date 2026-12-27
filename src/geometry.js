@@ -1031,13 +1031,28 @@ function buildSkyGlass() {                         // glass only along sector А
   const us = { us: uSamples(28, SKY_SEG, 1) }, grp = new THREE.Group();
   grp.name = 'Hospitality glazing';
   const windows = new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L =>
-    path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - 0.05]], lin(0xffffff))), us),
-    std(0x102b2a, 0.18, 0.35, { transparent: true, opacity: 0.9, vertexColors: true, depthWrite: false, envMapIntensity: 0.65 }));
+    path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - (L.k >= 0 ? 0.85 : 0.12)]], lin(0xffffff))), us),
+    std(0x7598ad, 0.055, 0.82, { transparent: true, opacity: 0.87, vertexColors: true, depthWrite: false, envMapIntensity: 1.25 }));
   windows.name = 'Dark hospitality windows'; grp.add(windows);
+  const spandrels = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.glass - 0.025, L.ceil - 0.85], [L.glass - 0.025, L.ceil]], lin(0xffffff))), us), std(0x252c33, 0.72, 0.25, { vertexColors: true }));
+  spandrels.name = 'Hospitality dark spandrels'; grp.add(spandrels);
   const rail = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
-    path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.02]], lin(0xffffff))), us),
-    std(0x8faaa8, 0.08, 0.15, { transparent: true, opacity: 0.08, vertexColors: true, depthWrite: false }));
+    path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.1]], lin(0xffffff))), us),
+    std(0xa3c5d7, 0.055, 0.25, { transparent: true, opacity: 0.24, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
   rail.name = 'Clear balcony balustrades'; grp.add(rail);
+  const frosted = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
+    path([[L.front + 0.095, L.sill], [L.front + 0.095, L.floor + 0.43]], lin(0xffffff))), us),
+    std(0xccdfe0, 0.52, 0.12, { transparent: true, opacity: 0.86, vertexColors: true, side: THREE.DoubleSide }));
+  frosted.name = 'Balcony frosted lower glass'; grp.add(frosted);
+  // Fine panel joints remain visible at an oblique angle without bulky rail posts.
+  const joints = [], length = segLen(A_SEG, VIP_LEVELS[0].front), count = Math.ceil(length / 1.4);
+  for (const L of VIP_LEVELS) for (let k = 0; k <= count; k++)
+    joints.push([A_SEG + k / count, L.front + 0.1, L.floor + 0.61, 0.009, 0.98, 0.025]);
+  const seams = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    std(0x66838b, 0.35, 0.5, { transparent: true, opacity: 0.5 }), joints.length);
+  const M = new THREE.Matrix4(); joints.forEach((j, i) => placeBox(seams, i, ...j, M));
+  seams.name = 'Balcony glass panel joints'; seams.instanceMatrix.needsUpdate = true; grp.add(seams);
   return grp;
 }
 
