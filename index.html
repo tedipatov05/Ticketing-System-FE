@@ -13,7 +13,7 @@
   /* top bar */
   #bar{position:fixed;top:0;left:0;right:0;height:52px;z-index:20;display:flex;align-items:center;gap:11px;
     padding:0 16px;background:linear-gradient(135deg,#8c0f1b,#c3121f);box-shadow:0 2px 20px #0009}
-  #bar svg{width:34px;height:34px;flex-shrink:0}
+  #bar .club-crest{display:block;width:35px;height:44px;object-fit:contain;flex-shrink:0}
   #bar .nm{font-size:20px;font-weight:900;letter-spacing:4px;font-family:"Arial Black",system-ui,sans-serif}
   #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
   #night-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
@@ -233,11 +233,7 @@
 <canvas id="c"></canvas>
 
 <div id="bar">
-  <svg viewBox="0 0 60 60" fill="none">
-    <circle cx="30" cy="30" r="29" fill="#fff"/>
-    <circle cx="30" cy="30" r="25" fill="#c3121f"/>
-    <polygon points="30,7 35.8,22.8 52.5,22.8 39,32.5 44.8,48.3 30,38.5 15.2,48.3 21,32.5 7.5,22.8 24.2,22.8" fill="#fff"/>
-  </svg>
+  <img class="club-crest" src="assets/cska-crest.webp" width="35" height="44" alt="ЦСКА София">
   <div><div class="nm">ЦСКА</div><div class="sb">Стадион „Българска армия" · Pick your seat</div></div>
   <button id="night-btn" title="Day / night">☾ Night</button>
 </div>

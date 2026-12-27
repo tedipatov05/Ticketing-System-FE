@@ -19,7 +19,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
   - Click seats to add or remove them. Shift-click selects a stretch of a row.
   - "Find N together" picks the best free run of side-by-side seats.
   - A live "Your seats" panel shows each seat, its price and the total.
-- **View from your seat:** every ticket shows a rendered photo of what you will see, and you can sit down and look around.
+- **View from your seat:** every sector, including Г, has seats available to explore in the demo. Select a seat, open it from "Your seats", then click "Sit here" on its ticket to look around from that position.
 - **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
 - **Day / night mode:** the louvre facade glows ЦСКА red at night.
@@ -137,12 +137,14 @@ src/
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
-assets/             intro-l.mp4, intro-p.mp4 (recorded opening flight for weak devices)
+assets/             official CSKA crest and recorded opening flight for weak devices
 tools/              capture-screenshots.mjs and record-intro.mjs; development tools only
 docs/screenshots/   images used in this README
 ```
 
 `layout.js` imports nothing from three.js, so the seat layout and the picking maths can run in plain Node for tests.
+
+The header uses the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
 
 ## Configuration
 

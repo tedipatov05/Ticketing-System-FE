@@ -258,8 +258,8 @@ export const VIP_PRICE = 250;
 export const VIP_TAKEN = 0.3;                            // share of skybox armchairs already taken
 export const CURRENCY = 'лв';                             // Bulgarian lev, for ЦСКА Sofia
 
-// The ultras end Г is sold out (season tickets), one block of В too — so free seats feel real.
-export const SOLD_OUT_STAND = 'G';
+// Keep every sector explorable, including Г; one block of В remains sold out.
+export const SOLD_OUT_STAND = null;
 export const SOLD_OUT_BLOCK = { stand: 'V', tier: 0, nth: 2 };
 export const SOLD_RANDOM = 0.22;                         // scattered taken seats elsewhere
 export const WHITE_ACCENT = 0;                        // fraction of white scattered seats
