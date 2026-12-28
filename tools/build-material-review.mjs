@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { materialViews } from './material-views.mjs';
+const tools = path.dirname(fileURLToPath(import.meta.url)), out = path.resolve(tools, '../docs/materials');
+const read = phase => JSON.parse(fs.readFileSync(path.join(out, phase, 'metrics.json'), 'utf8'));
+const data = JSON.stringify({ views: materialViews, before: read('before'), after: read('after') }).replaceAll('<', String.fromCharCode(92) + 'u003c');
+const html = fs.readFileSync(path.join(tools, 'material-review-template.html'), 'utf8').replace('__MATERIAL_DATA__', data);
+fs.writeFileSync(path.join(out, 'index.html'), html);
+console.log('Built material review with 7 fixed cameras.');

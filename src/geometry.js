@@ -10,6 +10,7 @@ import {
 } from './config.js';
 import { ovalPt, aisleUs, segLen } from './layout.js';
 import { lin, std, concrete } from './materials.js';
+import { glazing } from './surfaces.js';
 const STEP = 1.0;
 const recessedEntrance = b => !b.tunnel;
 export const OPEN_BACK_FLOOR = 6.0;   // open back of Г: top of the concourse roof behind the parapet (= louvre underside)   // the roof's front slab sits this far behind the second slab edge
@@ -178,7 +179,7 @@ export function buildBowl(L) {
   T1.rows.slice(0, A_ROWS).forEach(r => { aOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
   aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.sill], [L1.front, CATER.ceil], [L1.front, L1.sill], [L2.front, L1.ceil], [L2.front, L2.sill],
     [L2.front + STEP, L2.ceil], [L2.front + STEP, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
-  const capMat = new THREE.MeshStandardMaterial({ color: lin(COL.skyFascia), roughness: 0.85, side: THREE.DoubleSide });   // white end walls
+  const capMat = concrete({ color: lin(COL.skyFascia), side: THREE.DoubleSide });   // white end walls
   for (let seg = 0; seg < 8; seg++) {
     if (!isOpenSeg(seg)) continue;
     for (const [u, nb] of [[seg, (seg + 7) % 8], [seg + 1, (seg + 1) % 8]]) {   // both ends of the open corner
@@ -874,7 +875,7 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals();
-  const wm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }));
+  const wm = new THREE.Mesh(g, concrete({ vertexColors: true, side: THREE.DoubleSide }));
   wm.name = g0 === 0 ? 'Г corner seating treads' : 'Б corner seating treads';
   wm.castShadow = wm.receiveShadow = true; grp.add(wm);
 
@@ -900,7 +901,7 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
   wg.setIndex(wi); wg.computeVertexNormals();
-  const wall = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }));
+  const wall = new THREE.Mesh(wg, concrete({ vertexColors: true, side: THREE.DoubleSide }));
   wall.name = 'Raking concrete wall';
   wall.castShadow = wall.receiveShadow = true; grp.add(wall);
   // a steel handrail up the diagonal stair
@@ -1038,7 +1039,7 @@ function buildVomitories(L) {
   const panel = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std(0xd2171d, 0.6), signed.length);
   panel.name = 'Spectator entrance signs';
   panel.userData.entrances = signed.map(b => ({ u: b.u, sector: b.seg, number: num.get(b) }));
-  const portalRails = [], cheekMat = new THREE.MeshStandardMaterial({ color: lin(COL.rim), roughness: 0.75 });
+  const portalRails = [], cheekMat = concrete({ color: lin(COL.rim) });
   const portalFloor = std(0x9da5aa, 0.9), portalRed = std(0xb91022, 0.6);
   spectatorVoms.forEach((b, k) => {
     const t = TIERS[b.tier], rf = t.rows[b.from], rt = t.rows[b.to + 1] || t.rows[b.to];
@@ -1108,7 +1109,7 @@ function buildVomitories(L) {
   for (const b of vb.filter(v => v.tunnel)) {
     const t = TIERS[b.tier], rearD = t.rows[b.to + 1].d, yTop = t.rows[b.to + 1].y - 0.02, w = 2 * b.hw;
     const passage = new THREE.Group(); passage.name = 'Players tunnel passage'; grp.add(passage);
-    const wallMat = std(0xc9cdce, 0.86), railMat = std(0xc0c5c8, 0.4, 0.65);
+    const wallMat = concrete({ color: lin(0xc9cdce) }), railMat = std(0xc0c5c8, 0.4, 0.65);
     const piece = (name, width, height, depth, u, d, y, material) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material); mesh.name = name;
       placeOne(mesh, u, d, y); mesh.castShadow = mesh.receiveShadow = true; passage.add(mesh);
@@ -1134,14 +1135,14 @@ function buildSkyGlass() {                         // glass only along sector А
   grp.name = 'Hospitality glazing';
   const windows = new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L =>
     path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - (L.k >= 0 ? 0.85 : 0.12)]], lin(0xffffff))), us),
-    std(0x7598ad, 0.055, 0.82, { transparent: true, opacity: 0.87, vertexColors: true, depthWrite: false, envMapIntensity: 1.25 }));
+    glazing(0x1c2b29, 0.85, { vertexColors: true, envMapIntensity: 2.0, reflectivity: 0.85 }));
   windows.name = 'Dark hospitality windows'; grp.add(windows);
   const spandrels = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.glass - 0.025, L.ceil - 0.85], [L.glass - 0.025, L.ceil]], lin(0xffffff))), us), std(0x252c33, 0.72, 0.25, { vertexColors: true }));
   spandrels.name = 'Hospitality dark spandrels'; grp.add(spandrels);
   const rail = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.1]], lin(0xffffff))), us),
-    std(0xa3c5d7, 0.055, 0.25, { transparent: true, opacity: 0.24, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
+    glazing(0xccdad4, 0.14, { vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.0 }));
   rail.name = 'Clear balcony balustrades'; grp.add(rail);
   const frosted = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.front + 0.095, L.sill], [L.front + 0.095, L.floor + 0.43]], lin(0xffffff))), us),

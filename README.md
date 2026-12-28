@@ -4,6 +4,8 @@ An interactive 3D seat picker for **Стадион „Българска арм�
 
 It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
 
+**Material realism:** [before/after viewer](docs/materials/index.html) · [detailed strategy and PDF analysis](docs/materials/STRATEGY.md). Seven matching cameras show the live material changes, including scanned concrete/asphalt, fine seat and turf detail, analytic pitch markings and dielectric glass.
+
 **Reconstruction review:** [photo / before / after viewer](docs/reconstruction/index.html) · [technical report](docs/reconstruction/REPORT.md) · [доклад на български](docs/reconstruction/REPORT.bg.md). The review contains 11 fixed camera views, source photographs, rendering measurements and dimensions that still need club verification. This is a photo-based demo, not a certified digital twin.
 
 ![Overview](docs/screenshots/01-overview.jpg)
@@ -24,6 +26,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **View from your seat:** every sector, including Г, has seats available to explore in the demo. Select a seat, open it from "Your seats", then click "Sit here" on its ticket to look around from that position.
 - **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
+- **Surface materials:** local, metre-scaled albedo detail, roughness and height maps for concrete, asphalt, paving, plastic, upholstery, turf and coatings. Grass detail stays separate from the sharp field markings. Soft seat-contact shading and cached interior/exterior reflections improve shaded rows and glazing. The material library is 5.37 MiB; finish specifications remain visual estimates.
 - **Day / night mode:** a smooth hazy sky and a small sun aligned with the shadows, softer daylight, textured turf with subtle mowing stripes, satin red seats and mottled concrete. At night, four roof floodlight banks illuminate the bowl and the louvre facade glows ЦСКА red. Goal nets use open woven mesh. Roof-opening occlusion reduces indirect sky light beneath the canopy; floodlight housings have LED lens arrays.
 
 ## Screenshots
@@ -85,6 +88,15 @@ Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for
     node tools/build-review.mjs
 
 The [report](docs/reconstruction/REPORT.md) documents rendering measurements and remaining inaccuracies. The regression check compares with commit 83ec75e, which must be present in the checkout.
+
+### Reproduce the material review
+
+    node tools/capture-reconstruction.mjs --materials
+    node tools/build-material-review.mjs
+    node tools/render-review.mjs --materials
+    node tools/check-interaction.mjs --materials
+
+The capture also checks rendered pitch markings and glass material types. Rebuild packed maps with python3 tools/build-material-textures.py (Pillow required; missing CC0 source scans are downloaded and checksummed). The [strategy](docs/materials/STRATEGY.md) explains texture scales, memory costs, PDF findings and further realism work.
 
 ## Getting started
 
@@ -151,14 +163,17 @@ src/
   park.js           Borisova Gradina: trees, roads, plaza
   lighting.js       sky atmosphere, sun direction, day/night presets and roof floodlights
   materials.js      PBR helpers, concrete grain and roof-opening occlusion
+  surfaces.js       shared detail maps, metre-based projection, field paint and dielectric glazing
   branding.js       official crest loading and shared display textures
   scene-utils.js    batching of static, non-pickable construction
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
 assets/             official CSKA crest and recorded opening flight for weak devices
+  textures/         local surface maps and their CC0 source manifest
 tools/              captures, review generation, intro recording and regression checks
 docs/screenshots/   images used in this README
 docs/reconstruction/ references, comparisons, audit, reports and QA results
+docs/materials/     material before/after views, strategy and shader/interaction checks
 ```
 
 `layout.js` imports nothing from three.js, so the seat layout and the picking maths can run in plain Node for tests.
@@ -166,6 +181,8 @@ docs/reconstruction/ references, comparisons, audit, reports and QA results
 The header and 3D stadium use the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
 
 Lighting and material references include the [official stadium website](https://balgarskaarmiya.com/), its [UEFA category announcement photograph](https://balgarskaarmiya.com/news/posts/stadion-bulgarska-armiya-oficialno-poluchi-naj-visokata-kategoriya-na-uefa), and the [October 2026 stadium photographs on Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Balgarska_Armiya_Stadium), alongside the supplied seating references.
+
+Scanned concrete and asphalt derive from [Poly Haven](https://polyhaven.com/) CC0 assets. [Source credits and map format](assets/textures/README.md) accompany the editable texture-generation tool.
 
 ## Configuration
 

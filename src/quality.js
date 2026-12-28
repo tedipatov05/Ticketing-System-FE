@@ -1,6 +1,6 @@
 // ─── WEAK DEVICES ───────────────────────────────────────────────────────────────
-// The stadium itself is NEVER reduced: every device that can run it gets exactly the same lighting, shadows, reflections,
-// trees and seats. The only thing a weak device is spared is the opening flight over the park, which it plays as a recording
+// Every device uses the same layout, materials and lighting, with distance-based seat detail.
+// A weak device can play the opening flight over the park as a recording
 // (assets/intro-*.mp4, see src/introvideo.js) while the stadium is built behind it.
 //
 // Weak = data saver on, a phone with little memory or few cores, or a computer with 2 cores / 2 GB.

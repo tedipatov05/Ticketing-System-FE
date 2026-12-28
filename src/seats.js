@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { COL, T1, STANDS, SEAT_P } from './config.js';
 import { lin } from './materials.js';
+import { surface, seatContact } from './surfaces.js';
 import { segLen } from './layout.js';
 
 // Original Г seat: flat pan, reclined rectangular back and integral dark bracket.
@@ -178,7 +179,7 @@ export function buildSeatMesh(L) {
   const lists = [[], []];
   for (const s of seats) { const k = isHomeAway(s) ? 1 : 0; part[s.i] = k; local[s.i] = lists[k].length; lists[k].push(s); }
 
-  const shellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0 });        // satin moulded plastic
+  const shellMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0 }), 'plastic');        // satin moulded plastic
   const steel = new THREE.MeshStandardMaterial({ color: lin(0xb8bdc1), roughness: 0.46, metalness: 0.65 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
   const make = (geo, material, list, shadow) => {
@@ -197,7 +198,7 @@ export function buildSeatMesh(L) {
   const detailed = shellGeometry(), distant = shellGeometry(false);
   const shell = make(detailed, shellMat, lists[0], true);
   shell.name = 'Rounded spectator seats';
-  const classicMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
+  const classicMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 }), 'plastic');
   const homeAway = make(classicSeatGeometry(), classicMat, lists[1], true);
   homeAway.name = 'Original home and away seats';
   const grp = new THREE.Group(); grp.name = 'Spectator seats';
@@ -206,7 +207,8 @@ export function buildSeatMesh(L) {
   post.name = 'Spectator seat supports';
   post.count = lists[0].length; post.frustumCulled = false; post.receiveShadow = true;
   post.instanceMatrix = shell.instanceMatrix;
-  grp.add(shell, post, homeAway);
+  const contacts = [seatContact(shell), seatContact(homeAway, .53, .42)];
+  grp.add(shell, post, homeAway, ...contacts);
   grp.userData = { meshes: [shell, homeAway], part, local };
   const bounds = L.blocks.map(block => {
     const box = new THREE.Box3();
@@ -221,7 +223,7 @@ export function buildSeatMesh(L) {
     // Hysteresis avoids flicker while orbiting at the transition distance.
     near = distance < (near ? 75 : 65);
     shell.geometry = near ? detailed : distant;
-    post.visible = near;
+    post.visible = near; contacts.forEach(mesh => { mesh.visible = near; });
   };
   grp.userData.lodGeometries = [detailed, distant];
   return { mesh: grp, base, updateDetail };

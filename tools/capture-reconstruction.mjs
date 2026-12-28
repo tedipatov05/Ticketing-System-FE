@@ -3,11 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { views } from './reconstruction-views.mjs';
+import { views as reconstructionViews } from './reconstruction-views.mjs';
+import { materialViews } from './material-views.mjs';
+import { validateMaterialRender } from './validate-material-render.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const phase = process.argv.includes('--before') ? 'before' : 'after';
-const out = path.join(root, 'docs/reconstruction', phase);
+const materials = process.argv.includes('--materials');
+const views = materials ? materialViews : reconstructionViews;
+const out = path.join(root, materials ? 'docs/materials' : 'docs/reconstruction', phase);
 fs.mkdirSync(out, { recursive: true });
 const chrome = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(fs.existsSync);
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -32,7 +36,8 @@ try {
   const started = Date.now();
   await page.goto('http://stadium.test/?intro=0', { waitUntil: 'networkidle0' });
   await page.waitForFunction(() => window.__stadium || document.querySelector('#boot.err'), { timeout: 180000 });
-  assert(await page.evaluate(() => !!window.__stadium), 'Scene failed to load');
+  assert(await page.evaluate(() => !!window.__stadium), 'Scene failed to load: ' +
+    await page.evaluate(() => document.querySelector('#boot')?.textContent || '') + '\n' + errors.join('\n'));
   const loadedMs = Date.now() - started;
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
   await page.addStyleTag({ content: 'body > :not(canvas):not(script){display:none!important}' });
@@ -64,5 +69,6 @@ try {
       hospitalityChairs: S.sky.chairs.length, gpu: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'Unavailable' };
   });
   fs.writeFileSync(path.join(out, 'metrics.json'), JSON.stringify({ capturedAt: new Date().toISOString(), viewport: [1920, 1080], loadedMs, model, metrics, errors, missing }, null, 2) + '\n');
+  if (materials && phase === 'after') await validateMaterialRender(page, out);
   assert.deepEqual(missing, [], 'Missing local assets'); assert.deepEqual(errors, [], 'Browser errors');
 } finally { await browser.close(); }

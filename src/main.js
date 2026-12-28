@@ -19,6 +19,7 @@ import { createUI } from './ticket.js';
 import { lin, addRoofOcclusion } from './materials.js';
 import { createIntroVideo } from './introvideo.js';
 import { loadBranding } from './branding.js';
+import { loadSurfaceTextures, disposeSurfaceTextures } from './surfaces.js';
 
 const bootEl = document.getElementById('boot');
 const bootText = t => { const e = bootEl && bootEl.querySelector('.bs'); if (e) bootText.last = e.textContent = t; };
@@ -73,8 +74,8 @@ async function main() {
   // layout: every seat with its stand, block, row and number
   await step('Laying out the seats…');
   const L = generateLayout();
-  await step('Loading club identity…');
-  await loadBranding();
+  await step('Loading club identity and surface materials…');
+  await Promise.all([loadBranding(), loadSurfaceTextures(renderer)]);
 
   // structure
   await step('Building the stands…');
@@ -109,7 +110,7 @@ async function main() {
       }
     }
   });
-  sky.bakeReflection(renderer);
+  sky.bakeReflection(renderer); facade.bakeReflection(renderer);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
 
   // legend
@@ -179,7 +180,7 @@ async function main() {
     facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
     renderer.toneMappingExposure = preset.exposure;
     roof.group.getObjectByName('Roof LED lens arrays').material.emissiveIntensity = on ? 2.0 : 0.04;
-    sky.bakeReflection(renderer, on);
+    sky.bakeReflection(renderer, on); facade.bakeReflection(renderer, on);
     renderer.shadowMap.needsUpdate = true; forced = true;
     document.getElementById('night-btn').textContent = on ? '☀ Day' : '☾ Night';
   }
@@ -213,7 +214,7 @@ async function main() {
     for (const material of materials) for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
     textures.forEach(texture => texture.dispose()); materials.forEach(material => material.dispose());
     geometries.forEach(geometry => geometry.dispose());
-    sky.dispose(); environmentTargets.forEach(target => target.dispose()); renderer.dispose();
+    sky.dispose(); facade.dispose(); disposeSurfaceTextures(); environmentTargets.forEach(target => target.dispose()); renderer.dispose();
   }
   addEventListener('pagehide', event => { if (!event.persisted) dispose(); });
   Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, dispose } });

@@ -39,3 +39,32 @@ export function batchStaticConstruction(root) {
   }
   return root;
 }
+
+// Static cubemap per lighting mode. Reused while navigating; never recaptured per frame.
+export function cachedReflection(scene, position, materials, hidden = []) {
+  const cache = new Map();
+  return {
+    bake(renderer, night = false) {
+      if (!cache.has(night)) {
+        const type = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
+          ? THREE.HalfFloatType : THREE.UnsignedByteType;
+        const target = new THREE.WebGLCubeRenderTarget(256, { type });
+        const probe = new THREE.CubeCamera(.15, 4000, target); probe.position.copy(position);
+        const visibility = hidden.map(object => object.visible), toneMapping = renderer.toneMapping;
+        try {
+          hidden.forEach(object => { object.visible = false; });
+          renderer.toneMapping = THREE.NoToneMapping;
+          scene.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; probe.update(renderer, scene);
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          try { cache.set(night, pmrem.fromCubemap(target.texture)); } finally { pmrem.dispose(); }
+        } finally {
+          target.dispose(); renderer.toneMapping = toneMapping;
+          hidden.forEach((object, i) => { object.visible = visibility[i]; });
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
+      materials.forEach(material => { material.envMap = cache.get(night).texture; material.needsUpdate = true; });
+    },
+    dispose() { cache.forEach(target => target.dispose()); cache.clear(); },
+  };
+}

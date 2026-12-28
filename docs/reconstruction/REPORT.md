@@ -1,5 +1,7 @@
 # Stadium reconstruction review — 28 December 2026
 
+This report records the architecture pass at commit 9551d66. The subsequent [material pass and PDF analysis](../materials/STRATEGY.md) has its own [before/after captures](../materials/index.html) and current measurements.
+
 This branch improves the existing interactive model of Стадион „Българска армия“ using supplied photographs and current club/stadium sources. It is a **photo-based reconstruction for review**, not a certified digital twin. No survey, CAD/BIM model, official seat inventory or camera calibration was available to certify dimensions or views.
 
 Open [the comparison viewer](index.html) for reference photographs and 11 fixed inspection cameras, with a before/after slider. It works directly from the local folder and needs no CDN. [The audit](AUDIT.md) records the starting implementation and evidence; [references.json](references.json) records provenance. Final renders are 1920 × 1080 JPEGs in the after folder. Editable geometry remains in the existing ES-module Three.js project.

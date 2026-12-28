@@ -15,9 +15,10 @@ import {
 } from './config.js';
 import { ovalPt, segLen, skyboxes, skyboxSeats } from './layout.js';
 import { sweep, path, rrS, ring, beamMatrix, uSamples } from './geometry.js';
-import { lin, lam, std, basic } from './materials.js';
+import { lin, lam, std, basic, concrete as precast } from './materials.js';
+import { surface, glazing, seatContact } from './surfaces.js';
 import { crestTexture as crestTex, drawCrest } from './branding.js';
-import { batchStaticConstruction } from './scene-utils.js';
+import { batchStaticConstruction, cachedReflection } from './scene-utils.js';
 
 const D = BOWL_DEPTH;
 const UPV = new THREE.Vector3(0, 1, 0);
@@ -162,9 +163,9 @@ function buildLedRibbon() {
 function buildDugouts() {
   const group = new THREE.Group(); group.name = 'Recessed reserve benches';
   const { bays, seatRuns, floorY, slabTop, slabThickness, backZ, coverFrontZ, floorFrontZ, stepDepth, steps } = DUGOUT;
-  const concrete = std(0xd2d2ce, 0.88), fascia = std(0xbfc2c4, 0.65, 0.15);
+  const concrete = precast({ color: lin(0xd2d2ce) }), fascia = std(0xbfc2c4, 0.65, 0.15);
   const soffit = std(0x64212a, 0.86), silver = std(0xb8bec1, 0.42, 0.65);
-  const red = std(0xb50824, 0.65), cushion = std(0xce1230, 0.78);
+  const red = surface(std(0xb50824, 0.42), 'plastic'), cushion = surface(std(0xce1230, 0.68), 'upholstery');
   const turfTex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#347039'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 14000; i++) {
@@ -320,18 +321,6 @@ function buildPlayerTunnelCover() {
 
 // ─── PITCH ───────────────────────────────────────────────────────────────────
 export function buildPitch(scene) {
-  // Fine turf fibres catch the light at seat height; a separate broad map carries mowing and paint.
-  const grain = canvasTex(256, 256, (g, w, h) => {
-    const random = makeRnd(1948), pixels = g.createImageData(w, h);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const value = 96 + Math.floor(random() * 64);
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value; pixels.data[i + 3] = 255;
-    }
-    g.putImageData(pixels, 0, 0);
-  });
-  grain.encoding = THREE.LinearEncoding; grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-  grain.repeat.set((PL + 6) / 2, (PW + 6) / 2);
-  const apronGrain = grain.clone(); apronGrain.repeat.set(0.5, 0.5); apronGrain.needsUpdate = true;
   // grass apron from the pitch out to the lower-tier wall
   const apronEdge = BHW + T1.d0 + 0.05;
   const outline = rrS(BHL + T1.d0 + 0.05, apronEdge, BCR + T1.d0 + 0.05).getPoints(24), contour = [];
@@ -346,42 +335,13 @@ export function buildPitch(scene) {
   });
   const apronShape = new THREE.Shape(contour);
   const apron = new THREE.Mesh(new THREE.ShapeGeometry(apronShape, 24).rotateX(-Math.PI / 2),
-    std(COL.grassDark, 0.98, 0, { bumpMap: apronGrain, bumpScale: 0.009 }));
+    surface(std(COL.grassDark, 0.96), 'turf'));
   apron.name = 'Grass apron';
   apron.position.y = 0.005; apron.receiveShadow = true; scene.add(apron);
 
-  // pitch with mowing stripes drawn into one texture (no z-fighting strips)
-  const tex = canvasTex(2048, 1365, (g, w, h) => {
-    const random = makeRnd(1879), pixels = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const fieldX = x / w * (PL + 6) - 3;
-      const stripe = Math.floor(Math.max(0, Math.min(PL - 0.01, fieldX)) / (PL / 18));
-      const broad = Math.sin(x * 0.013 + Math.sin(y * 0.009)) * 0.018 + Math.sin(y * 0.025 + x * 0.006) * 0.014;
-      const shade = 1 + (stripe % 2 ? -0.055 : 0.055) + broad + (random() - 0.5) * 0.085;
-      const i = (y * w + x) * 4;
-      pixels.data[i] = 69 * shade; pixels.data[i + 1] = 108 * shade; pixels.data[i + 2] = 45 * shade; pixels.data[i + 3] = 255;
-    }
-    g.putImageData(pixels, 0, 0);
-    const sx = w / (PL + 6), ox = 3 * sx, oy = 3 * sx, L = PL * sx, W = PW * sx;
-    g.strokeStyle = '#edf0e7'; g.lineWidth = 0.12 * sx;
-    g.strokeRect(ox, oy, L, W);
-    for (const [x, y, angle] of [[ox, oy, 0], [ox + L, oy, Math.PI / 2],
-      [ox + L, oy + W, Math.PI], [ox, oy + W, Math.PI * 1.5]]) {
-      g.beginPath(); g.arc(x, y, sx, angle, angle + Math.PI / 2); g.stroke();
-    }
-    g.beginPath(); g.moveTo(ox + L / 2, oy); g.lineTo(ox + L / 2, oy + W); g.stroke();
-    g.beginPath(); g.arc(ox + L / 2, oy + W / 2, 9.15 * sx, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#f4f7f2'; g.beginPath(); g.arc(ox + L / 2, oy + W / 2, 0.11 * sx, 0, Math.PI * 2); g.fill();
-    [0, 1].forEach(e => {
-      const x = e ? ox + L : ox, s = e ? -1 : 1;
-      g.strokeRect(e ? x - 16.5 * sx : x, oy + W / 2 - 20.16 * sx, 16.5 * sx, 40.32 * sx);
-      g.strokeRect(e ? x - 5.5 * sx : x, oy + W / 2 - 9.16 * sx, 5.5 * sx, 18.32 * sx);
-      g.beginPath(); g.arc(x + s * 11 * sx, oy + W / 2, 0.11 * sx, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(x + s * 11 * sx, oy + W / 2, 9.15 * sx, e ? Math.PI - Math.acos(5.5 / 9.15) : -Math.acos(5.5 / 9.15), e ? Math.PI + Math.acos(5.5 / 9.15) : Math.acos(5.5 / 9.15)); g.stroke();
-    });
-  });
+  // Markings are evaluated in metres; detail stays sharp without a giant colour atlas.
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PL + 6, PW + 6).rotateX(-Math.PI / 2),
-    std(0xffffff, 0.98, 0, { map: tex, bumpMap: grain, bumpScale: 0.009 }));
+    surface(std(0x41692d, 0.96), 'turf', { pitch: true }));
   pitch.name = 'Playing surface';
   pitch.position.y = 0.02; pitch.receiveShadow = true; scene.add(pitch);
 
@@ -508,7 +468,7 @@ export function buildFacade(scene) {
   const archM = h => h >= AH ? 0 : AW0 - (AW0 - AW1) * Math.floor(Math.max(0, h) / ASTEP) * ASTEP / (AH - ASTEP);   // stepped half-width
   const archHalf = y => archM(y - LB) / aLen;
   const inArchAt = (u, y) => { const du = Math.abs(u - AU); return Math.min(du, 8 - du) < archHalf(y); };
-  const bandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.55 });
+  const bandMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.55 }), 'coating');
   const PAL = [0xb6b5ad, 0xa2a4a1, 0x878b88, 0x787e7e, 0x626765, 0x4a5050].map(lin);
   const shade = (c, f) => c.clone().multiplyScalar(f);
   // panel columns: fixed u boundaries so panels line up vertically all round
@@ -564,16 +524,12 @@ export function buildFacade(scene) {
 
 
   // ground floor of the main stand (sector А + its corners): glass curtain wall
-  const grid = canvasTex(256, 256, (g, w, h) => {                   // sky-and-trees reflection tint
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#a9c8e6'); gr.addColorStop(0.6, '#6f93b6'); gr.addColorStop(1, '#46617a');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  });
-  grid.wrapS = THREE.RepeatWrapping;
-  const glassMat = new THREE.MeshStandardMaterial({ map: grid, color: lin(0xc6d6e6), roughness: 0.03, metalness: 0.8, envMapIntensity: 1.5, transparent: true, opacity: 0.62 });
+  const glassMat = glazing(0x738580, 0.56, { envMapIntensity: 1.2 });
   const glassG = sweep(path([[D + 3.6, LB - 0.25], [D + 3.6, 0]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
-  scene.add(new THREE.Mesh(glassG, glassMat));
+  const facadeLowerGlass = new THREE.Mesh(glassG, glassMat); facadeLowerGlass.name = 'Entrance glazing'; scene.add(facadeLowerGlass);
   const upG = sweep(path([[D + 3.35, ROOF_YO - 0.4], [D + 3.35, LB - 0.25]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
-  scene.add(new THREE.Mesh(upG, new THREE.MeshStandardMaterial({ map: grid, color: lin(0x9fb4c8), roughness: 0.03, metalness: 0.85, envMapIntensity: 1.4 })));   // glass behind the louvres
+  const facadeUpperGlass = new THREE.Mesh(upG, glazing(0x354342, 1.0, { envMapIntensity: 1.2, reflectivity: 0.8 }));
+  facadeUpperGlass.name = 'Upper exterior glazing'; scene.add(facadeUpperGlass);
 
   // inside the glass: the lit restaurant, museum and fan shop on two floors
   const inF = 4.6, inUsr = uSamples(28, SKY_SEG - 1, 3);
@@ -613,7 +569,7 @@ export function buildFacade(scene) {
   // recessed dark entrance portals with glazed double doors (photos)
   const du = [0.12, 0.31, 0.45, 0.6, 0.74, 0.9].map(f => SKY_SEG + f);
   const portal = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 3.0, 1.0), basic(0x0c0e11), du.length);
-  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), new THREE.MeshStandardMaterial({ color: lin(0x6f8aa3), roughness: 0.05, metalness: 0.7 }), du.length);
+  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), glazing(0x738580, 0.56), du.length);
   du.forEach((u, i) => { portal.setMatrixAt(i, orient(M, u, D + 3.2, 1.5, 1, 1, 1)); dGlass.setMatrixAt(i, orient(M, u, D + 3.72, 1.3, 1, 1, 1)); });
   portal.instanceMatrix.needsUpdate = dGlass.instanceMatrix.needsUpdate = true; scene.add(portal, dGlass);
 
@@ -684,7 +640,9 @@ export function buildFacade(scene) {
   const big = new THREE.Mesh(new THREE.BoxGeometry(13, 9.5, 0.7), [frame, frame, frame, frame, new THREE.MeshBasicMaterial({ map: scr }), frame]);
   orient(M, 0.5, D + 6.6, LB + 5.2, 1, 1, 1).decompose(big.position, big.quaternion, big.scale);   // +z face points out
   big.castShadow = true; scene.add(big);
-  return { bandMat };
+  const reflection = cachedReflection(scene, V3(ARCH_U, D + 5.2, 8.5),
+    [glassMat, facadeUpperGlass.material, dGlass.material], [facadeLowerGlass, facadeUpperGlass, dGlass]);
+  return { bandMat, bakeReflection: reflection.bake, dispose: reflection.dispose };
 }
 
 // ─── ROOF (white membrane on radial steel trusses, open in the middle) ──────────
@@ -702,7 +660,7 @@ export function buildRoof(scene) {
     { a: [ROOF_DO, ROOF_YO], b: [ROOF_DO, ROOF_YO - ROOF.deckThickness], c: cW, uvScale: 0.38 },
     { a: [ROOF_DO, ROOF_YO - ROOF.deckThickness], b: [DT, YT - ROOF.deckThickness], c: cU, uvScale: 0.38 },
   ], { uv: true });
-  const clearMaterial = std(0xbac8cc, 0.3, 0.05, { transparent: true, opacity: 0.32,
+  const clearMaterial = std(0xc4cfcc, 0.3, 0, { transparent: true, opacity: 0.32,
     side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.65 });
   clearMaterial.userData.baseOpacity = 0.32;
   const translucent = new THREE.Mesh(sweep([{ a: [ROOF_DI, ROOF_YI - 0.04], b: [DT, YT - 0.04], c: lin(0xffffff) }]), clearMaterial);
@@ -713,12 +671,12 @@ export function buildRoof(scene) {
     g.fillStyle = '#595959'; g.fillRect(w * 0.2, 0, w * 0.12, h);
   });
   ribs.encoding = THREE.LinearEncoding; ribs.wrapS = THREE.RepeatWrapping;
-  const membMat = new THREE.MeshStandardMaterial({ vertexColors: true, bumpMap: ribs, bumpScale: 0.022, roughness: 0.7, metalness: 0.22 });
+  const membMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, bumpMap: ribs, bumpScale: 0.014, roughness: 0.48, metalness: 0.12 }), 'coating');
   const membrane = new THREE.Mesh(memb, membMat); membrane.name = 'Corrugated opaque roof deck';
   membrane.castShadow = membrane.receiveShadow = true; grp.add(membrane);
 
   // inner tension ring + a row of lights under it
-  const steelMat = std(COL.steel, 0.45, 0.6);
+  const steelMat = surface(std(COL.steel, 0.4, 0.7), 'coating');
   const cS = lin(COL.steel);
   const edgeBottom = ROOF_YI - ROOF.fasciaHeight;
   const innerRing = new THREE.Mesh(sweep(path([[ROOF_DI + 0.36, edgeBottom], [ROOF_DI - 0.16, edgeBottom],
@@ -867,7 +825,7 @@ export function buildSkyboxes(scene) {
   const boxes = skyboxes();
   const M = new THREE.Matrix4();
   const structure = new THREE.Group(); structure.name = 'Hospitality balcony structure';
-  const dark = std(0x151f23, 0.6, 0.4), concrete = std(0xb5babd, 0.88);
+  const dark = surface(std(0x151f23, 0.52, 0), 'coating'), concrete = precast({ color: lin(0xb5babd) });
   const boxMesh = (name, u, d, y, w, h, depth, material = dark) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), material); mesh.name = name;
     orient(M, u, d, y, 1, 1, 1).decompose(mesh.position, mesh.quaternion, mesh.scale);
@@ -919,19 +877,9 @@ export function buildSkyboxes(scene) {
   boxMesh('Upper central enclosure sill', A_SEG + 0.5, front - 0.18, bottom + 0.25, width + 0.15, 0.15, 0.4);
   scene.add(batchStaticConstruction(structure));
   const parts = chairGeometry();
-  // Fine matte upholstery grain; the sculpted pads carry the larger highlights.
-  const grain = canvasTex(128, 128, (g, w, h) => {
-    const random = makeRnd(527), pixels = g.createImageData(w, h);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const shade = 172 + Math.floor(random() * 38);
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = shade; pixels.data[i + 3] = 255;
-    }
-    g.putImageData(pixels, 0, 0);
-  });
-  grain.encoding = THREE.LinearEncoding; grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(5, 5);
-  const chairMesh = new THREE.InstancedMesh(parts.upholstery, new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.86, roughnessMap: grain, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.7,
-  }), chairs.length);
+  const chairMesh = new THREE.InstancedMesh(parts.upholstery, surface(new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.63, metalness: 0, clearcoat: 0.04, clearcoatRoughness: 0.6,
+  }), 'upholstery'), chairs.length);
   chairMesh.name = 'Hospitality armchairs';
   const free = lin(COL.leather), taken = lin(COL.chairTaken);
   const base = (i, availability = true) => availability && chairs[i].taken ? taken : free;
@@ -943,7 +891,7 @@ export function buildSkyboxes(scene) {
   });
   chairMesh.instanceMatrix.needsUpdate = true; chairMesh.instanceColor.needsUpdate = true;
   chairMesh.castShadow = chairMesh.receiveShadow = true;
-  scene.add(chairMesh);
+  scene.add(chairMesh, seatContact(chairMesh, .68, .76));
   // Keep crests white and mounting frames graphite when an armchair is highlighted or sold.
   for (const [name, geometry, material] of [
     ['Hospitality chair mounting frames', parts.frame, std(0x262b2e, 0.58, 0.45)],
@@ -969,6 +917,11 @@ export function buildSkyboxes(scene) {
   const bakeReflection = (renderer, night = false) => {
     const glazing = scene.getObjectByName('Hospitality glazing');
     const windows = glazing.getObjectByName('Dark hospitality windows');
+    const interiorMaterials = new Set();
+    scene.traverse(object => {
+      for (const material of [].concat(object.material || []))
+        if (['plastic', 'upholstery'].includes(material.userData.surface?.name)) interiorMaterials.add(material);
+    });
     if (!reflections.has(night)) {
       const type = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
         ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -977,17 +930,22 @@ export function buildSkyboxes(scene) {
       const point = ovalPt(A_SEG + 0.5, L.glass - 0.1);
       probe.position.set(point.x, L.floor + 2.1, point.z);
       const visible = glazing.visible, toneMapping = renderer.toneMapping;
+      const previousMaps = new Map([...interiorMaterials].map(material => [material, material.envMap]));
       try {
+        // A lighting-mode capture must not include the previous mode's reflections.
+        interiorMaterials.forEach(material => { material.envMap = null; material.needsUpdate = true; });
         glazing.visible = false; renderer.toneMapping = THREE.NoToneMapping;
         scene.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; probe.update(renderer, scene);
         const pmrem = new THREE.PMREMGenerator(renderer);
         try { reflections.set(night, pmrem.fromCubemap(target.texture)); } finally { pmrem.dispose(); }
       } finally {
+        previousMaps.forEach((map, material) => { material.envMap = map; material.needsUpdate = true; });
         target.dispose(); glazing.visible = visible; renderer.toneMapping = toneMapping;
         renderer.shadowMap.needsUpdate = true;
       }
     }
     windows.material.envMap = reflections.get(night).texture; windows.material.needsUpdate = true;
+    interiorMaterials.forEach(material => { material.envMap = reflections.get(night).texture; material.needsUpdate = true; });
   };
   return { boxes, chairs, chairMesh, chairBase: base, lightOn, bakeReflection,
     dispose() { reflections.forEach(target => target.dispose()); reflections.clear(); } };

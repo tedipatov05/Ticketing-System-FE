@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { BHL, BHW, BCR, BOWL_DEPTH, COL } from './config.js';
 import { ovalPt, segLen } from './layout.js';
 import { sweep, path, ring, addDugoutCutouts } from './geometry.js';
-import { lin, lam } from './materials.js';
+import { lin, lam, std, concrete } from './materials.js';
+import { surface } from './surfaces.js';
 
 const D = BOWL_DEPTH;
 const OA = BHL + D, OB = BHW + D, OR = BCR + D;       // outer footprint of the facade (half-length, half-width, corner radius)
@@ -187,13 +188,13 @@ export function buildPark(parent) {
   const groundGeo = new THREE.ShapeGeometry(addDugoutCutouts(groundShape)).rotateX(-Math.PI / 2);
   const groundPos = groundGeo.attributes.position, groundUv = groundGeo.attributes.uv;
   for (let i = 0; i < groundPos.count; i++) groundUv.setXY(i, (groundPos.getX(i) + EXT) / (2 * EXT), (EXT - groundPos.getZ(i)) / (2 * EXT));
-  const grass = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: groundTex }));
+  const grass = new THREE.Mesh(groundGeo, surface(new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.98 }), 'turf', { contrast: 0.85 }));
   grass.position.y = -0.03; grass.receiveShadow = true; scene.add(grass);
   const far = new THREE.Mesh(new THREE.RingGeometry(EXT * 0.98, 2600, 64).rotateX(-Math.PI / 2), lam(0x3c6a30));   // beyond the map: forest floor
   far.position.y = -0.04; scene.add(far);
 
   // plaza: light concrete round the facade
-  const plaza = new THREE.Mesh(ring(OA + 30, OB + 30, OR + 30, OA + 4, OB + 4, OR + 4, 0.04, 32), lam(0xc2bdb2));
+  const plaza = new THREE.Mesh(ring(OA + 30, OB + 30, OR + 30, OA + 4, OB + 4, OR + 4, 0.04, 32), surface(std(0xbcb9b1, 0.91), 'paving'));
   plaza.receiveShadow = true; scene.add(plaza);
 
   // the open areas, fixed first so the alleys break off at them: running track, fan zone, lawns
@@ -204,17 +205,12 @@ export function buildPark(parent) {
   const blocked = (p, m) => keep.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + m);
 
   // ── roads and alleys ──
-  const asphalt = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#4a4845'; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 2600; k++) { const v = 60 + Math.floor(rnd() * 40); g.fillStyle = `rgb(${v},${v - 2},${v - 4})`; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
-  }, true);
-  const alleyTex = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#8c8984'; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 2600; k++) { const v = 120 + Math.floor(rnd() * 40); g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
-  }, true);
-  const DS = { side: THREE.DoubleSide };            // the strips are wound either way round: draw both faces
-  const roadM = new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -2, ...DS });
-  const alleyM = new THREE.MeshLambertMaterial({ map: alleyTex, polygonOffset: true, polygonOffsetFactor: -2, ...DS });
+  // The two former canvas maps consumed 2 × 2,600 × 3 random samples here.
+  // Preserve that generator state so replacing textures cannot move roads or trees.
+  for (let sample = 0; sample < 15600; sample++) rnd();
+  const DS = { side: THREE.DoubleSide };
+  const roadM = surface(std(0x464746, 0.9, 0, { polygonOffset: true, polygonOffsetFactor: -2, ...DS }), 'asphalt');
+  const alleyM = concrete({ color: lin(0x8c8984), polygonOffset: true, polygonOffsetFactor: -2, ...DS });
   const curbM = lam(0xcfcac0, { polygonOffset: true, polygonOffsetFactor: -3, ...DS });
   const gravelM = lam(0xc9bc9c, { polygonOffset: true, polygonOffsetFactor: -2, ...DS });
   const lineM = new THREE.MeshBasicMaterial({ color: lin(0xe9e6dc), polygonOffset: true, polygonOffsetFactor: -4 });
@@ -265,16 +261,11 @@ export function buildPark(parent) {
   }
 
   // ── the main approach avenue (paved, straight, to the main entrance) ──
-  const pav = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#b4afa6'; g.fillRect(0, 0, w, h); g.fillStyle = '#99958d';
-    for (let y = 0; y < h; y += 16) { g.fillRect(0, y, w, 2); for (let x = (y / 16) % 2 ? 0 : 16; x < w; x += 32) g.fillRect(x, y, 2, 16); }
-  }, true);
   const a = ovalPt(ARCH_U, D + 19), nrm = new THREE.Vector3(a.nx, 0, a.nz), tan = new THREE.Vector3(-a.nz, 0, a.nx);
   const AV_LEN = 150, AV_W = 14, yaw = Math.atan2(a.nx, a.nz), qA = new THREE.Quaternion().setFromAxisAngle(UPV, yaw);
   const at = (off, dist, y = 0) => new THREE.Vector3(a.x + nrm.x * dist + tan.x * off, y, a.z + nrm.z * dist + tan.z * off);
   {
-    const t = pav.clone(); t.needsUpdate = true; t.repeat.set(AV_W / 2, AV_LEN / 2);
-    const av = new THREE.Mesh(new THREE.PlaneGeometry(AV_W, AV_LEN).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const av = new THREE.Mesh(new THREE.PlaneGeometry(AV_W, AV_LEN).rotateX(-Math.PI / 2), surface(std(0xb4b1a9, 0.91, 0, { polygonOffset: true, polygonOffsetFactor: -3 }), 'paving'));
     av.position.copy(at(0, AV_LEN / 2, 0.07)); av.rotation.y = yaw; av.receiveShadow = true; scene.add(av);
     lines.push({ pts: Array.from({ length: 40 }, (_, k) => at(0, k * AV_LEN / 39)), hw: AV_W / 2 + 6 });
   }
@@ -385,10 +376,9 @@ export function buildPark(parent) {
 
   // ── street round the stadium (photos): walkway along the glass, the service road with curbs,
   //    mulch beds with young trees and shrubs, tall black lamp posts ──
-  const walk = pav.clone(); walk.needsUpdate = true;
   scene.add(new THREE.Mesh(sweep(path([[D + 3.4, 0.06], [D + 11.8, 0.06]], lin(0xffffff)).map(e => ({ ...e, uvScale: 2 })), { uv: true }),
-    new THREE.MeshLambertMaterial({ map: walk, vertexColors: true })));
-  scene.add(new THREE.Mesh(sweep(path([[D + 12, 0.07], [D + 19, 0.07]], lin(0xffffff)).map(e => ({ ...e, uvScale: 4 })), { uv: true }), new THREE.MeshLambertMaterial({ map: asphalt, vertexColors: true })));
+    surface(std(0xb4b1a9, 0.91, 0, { vertexColors: true }), 'paving')));
+  scene.add(new THREE.Mesh(sweep(path([[D + 12, 0.07], [D + 19, 0.07]], lin(0xffffff)).map(e => ({ ...e, uvScale: 4 })), { uv: true }), surface(std(0x464746, 0.9, 0, { vertexColors: true }), 'asphalt')));
   scene.add(new THREE.Mesh(sweep([[D + 11.75, D + 12.0], [D + 19.0, D + 19.25]].flatMap(([p, q]) => path([[p, 0.06], [p, 0.18], [q, 0.18], [q, 0.07]], lin(0xd2cec6)))),
     new THREE.MeshLambertMaterial({ vertexColors: true })));
   scene.add(new THREE.Mesh(sweep(path([[D + 8.6, 0.09], [D + 11.4, 0.09]], lin(0x5a4330))), new THREE.MeshLambertMaterial({ vertexColors: true })));
