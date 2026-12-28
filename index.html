@@ -204,6 +204,8 @@
   #boot .sp{width:30px;height:30px;border-radius:50%;border:3px solid #ffffff2a;border-top-color:#d0142e;animation:bsp 1s linear infinite}
   @keyframes bsp{to{transform:rotate(360deg)}}
   #boot .bs{font-size:14px;color:#aeb4bc;max-width:420px} #boot .bt2{font-size:12px;color:#7c848e;min-height:16px}
+  #boot details{max-width:min(90vw,640px);text-align:left;font-size:13px} #boot pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d9b5b9}
+  #boot button{padding:10px 20px;border:1px solid #cf3449;border-radius:5px;background:#b51f33;color:white;cursor:pointer} #boot .bt2{max-width:90vw}
   #boot.err .sp{display:none} #boot.err .bs{color:#ffb0b6;font-size:15px}
   /* start animation: fade from black, letterbox bars, title card */
   #intro-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:10;background:#07080a;transition:opacity .8s ease}
@@ -251,25 +253,58 @@
 <div id="ticket" class="ticket" hidden></div>
 
 <script>
-  // 1) browsers without import maps (iPhones before iOS 16.4, old Androids): load a small polyfill, only for them
-  if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
-    document.write('<script src="https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js" integrity="sha384-ie1x72Xck445i0j4SlNJ5W5iGeL3Dpa0zD48MZopgWsjNB/lt60SuG1iduZGNnJn" crossorigin="anonymous"><\/script>');
-  }
-  // 2) say so, instead of a blank page, when the browser cannot run it or is very slow
+  // Report the actual startup stage and cause. The renderer performs the WebGL
+  // capability check itself; probing a second WebGL 1 context can give false failures.
   (function () {
-    function say(t, err) { var b = document.getElementById('boot'); if (!b) return; if (err) b.className = 'err'; b.querySelector(err ? '.bs' : '.bt2').textContent = t; }
-    window.addEventListener('error', function () { if (!window.__stadium) say('This browser could not start the 3D view. Please update it, or try Chrome or Safari.', true); });
-    setTimeout(function () { if (!window.__stadium) say('Still loading… older phones need a little longer.'); }, 12000);
-    document.addEventListener('DOMContentLoaded', function () {
-      var c = document.createElement('canvas'), ok = false;
-      try { ok = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) {}
-      if (!ok) say('This device does not support 3D graphics (WebGL). Try another browser or turn on hardware acceleration.', true);
-    });
+    var failed = false;
+    window.stadiumStartup = {
+      stage: 'Loading stadium code',
+      fail: function (error) {
+        if (failed || window.__stadium) return;
+        failed = true;
+        var b = document.getElementById('boot');
+        if (!b) return;
+        var message = error && error.message ? error.message : String(error || 'Unknown loading error');
+        b.className = 'err'; document.body.classList.remove('intro');
+        b.querySelector('.bs').textContent = location.protocol === 'file:'
+          ? 'Open the stadium through a local web server.'
+          : /webgl|graphics context/i.test(message)
+            ? 'The browser could not create a WebGL graphics context. Check hardware acceleration and reload.'
+            : 'The stadium could not finish loading. Reload to try again.';
+        b.querySelector('.bt2').textContent = location.protocol === 'file:'
+          ? 'Run python3 -m http.server 8000 in the project folder, then open http://localhost:8000.' : '';
+        var details = document.createElement('details'), summary = document.createElement('summary'), pre = document.createElement('pre');
+        summary.textContent = 'Loading error details';
+        pre.textContent = window.stadiumStartup.stage + ': ' + message;
+        details.appendChild(summary); details.appendChild(pre); b.appendChild(details);
+        var retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Reload stadium';
+        retry.addEventListener('click', function () { location.reload(); }); b.appendChild(retry);
+      }
+    };
+    window.addEventListener('error', function (event) {
+      if (event.error) window.stadiumStartup.fail(event.error);
+      else if (event.target && event.target.tagName === 'SCRIPT')
+        window.stadiumStartup.fail(new Error('Could not load script: ' + event.target.src));
+    }, true);
+    window.addEventListener('unhandledrejection', function (event) { window.stadiumStartup.fail(event.reason); });
+    setTimeout(function () {
+      var b = document.getElementById('boot');
+      if (!failed && !window.__stadium && b) b.querySelector('.bt2').textContent = 'Still loading the stadium…';
+    }, 12000);
+    if (location.protocol === 'file:') window.stadiumStartup.fail(new Error('ES modules require HTTP or HTTPS.'));
   })();
+  // Browsers without import maps use the same locally hosted dependencies.
+  if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
+    document.write('<script src="assets/vendor/es-module-shims-1.10.0.js" integrity="sha384-ie1x72Xck445i0j4SlNJ5W5iGeL3Dpa0zD48MZopgWsjNB/lt60SuG1iduZGNnJn" crossorigin="anonymous"><\/script>');
+  }
 </script>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }
+{ "imports": { "three": "./assets/vendor/three-r128.module.js" } }
 </script>
-<script type="module" src="src/main.js"></script>
+<script type="module">
+  // Dynamic imports need the helper explicitly when native import maps are absent.
+  (window.importShim ? window.importShim('./src/main.js') : import('./src/main.js'))
+    .catch(function (error) { window.stadiumStartup.fail(error); });
+</script>
 </body>
 </html>

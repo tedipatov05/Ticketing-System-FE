@@ -7,7 +7,10 @@ const textures = new Map();
 export async function loadSurfaceTextures(renderer) {
   const loader = new THREE.TextureLoader();
   await Promise.all(['concrete', 'asphalt', 'plastic', 'upholstery', 'coating', 'turf', 'paving'].map(async name => {
-    const texture = await loader.loadAsync(new URL('../assets/textures/' + name + '.webp', import.meta.url).href);
+    const url = new URL('../assets/textures/' + name + '.webp', import.meta.url).href;
+    const texture = await loader.loadAsync(url).catch(() => {
+      throw new Error('Could not load surface texture: ' + url);
+    });
     texture.name = name + ' — linear albedo / roughness / height';
     texture.encoding = THREE.LinearEncoding;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

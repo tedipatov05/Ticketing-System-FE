@@ -22,7 +22,10 @@ import { loadBranding } from './branding.js';
 import { loadSurfaceTextures, disposeSurfaceTextures } from './surfaces.js';
 
 const bootEl = document.getElementById('boot');
-const bootText = t => { const e = bootEl && bootEl.querySelector('.bs'); if (e) bootText.last = e.textContent = t; };
+const bootText = t => {
+  if (window.stadiumStartup) window.stadiumStartup.stage = t;
+  const e = bootEl && bootEl.querySelector('.bs'); if (e) bootText.last = e.textContent = t;
+};
 // let the browser paint the loading screen between the heavy steps
 const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 const step = async t => { bootText(t); await frame(); };
@@ -223,9 +226,7 @@ async function main() {
   if (introVideo) { await introVideo.ended; ctl.markDirty(); await frame(); document.body.classList.remove('intro'); introVideo.finish(); }
 }
 
-main().catch(e => {
-  console.error(e);
-  const e2 = bootEl && bootEl.querySelector('.bs');
-  if (bootEl) bootEl.classList.add('err');
-  if (e2) e2.textContent = /webgl/i.test(String(e && e.message)) ? 'This device could not start 3D graphics (WebGL). Try another browser or turn on hardware acceleration.' : 'Could not start the 3D view on this device. Please update your browser, or try Chrome or Safari.';
+main().catch(error => {
+  console.error(error);
+  window.stadiumStartup.fail(error);
 });

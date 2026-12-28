@@ -77,7 +77,7 @@ npm run screenshots
 npm run screenshots -- --software
 ```
 
-Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for a different location. The script serves local files through browser request interception; no separate HTTP server is needed. An internet connection is required for three.js.
+Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for a different location. The script serves local files through browser request interception; no separate HTTP server is needed. Three.js and its compatibility helper are included locally; startup makes no CDN requests.
 
 ### Reproduce the reconstruction review
 
@@ -100,7 +100,7 @@ The capture also checks rendered pitch markings and glass material types. Rebuil
 
 ## Getting started
 
-The app uses ES modules and an import map, so it has to be served over HTTP (opening `index.html` from disk won't work). It needs a browser with WebGL and an internet connection, because three.js is loaded from the jsDelivr CDN.
+The app uses ES modules and an import map, so it has to be served over HTTP (opening `index.html` from disk won't work). It needs a browser with WebGL. Three.js r128 and the import-map compatibility helper are served from `assets/vendor/`, alongside the local textures; no external download is required to start the stadium.
 
 ```bash
 git clone https://github.com/tedipatov05/Ticketing-System-FE.git
@@ -109,6 +109,17 @@ python3 -m http.server 8000      # or any static server: npx serve, etc.
 ```
 
 Then open <http://localhost:8000>.
+
+If startup fails, the loading screen shows the stage and the actual error under **Loading error details**, with a **Reload stadium** button. Missing files identify their URL; a WebGL context failure has hardware-acceleration guidance. Opening the HTML directly from disk shows local-server instructions.
+
+Verify startup in Chrome over a real HTTP server, including a nested deployment path, with external requests blocked:
+
+```bash
+npm ci --prefix tools
+node tools/check-startup.mjs --offline
+```
+
+The check also covers WebGL context availability, local compatibility-helper loading, missing modules/textures/crest, reload recovery and the file-URL message. It does not emulate an older Safari version.
 
 ### URL options
 
@@ -170,6 +181,7 @@ src/
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
 assets/             official CSKA crest and recorded opening flight for weak devices
   textures/         local surface maps and their CC0 source manifest
+  vendor/           pinned Three.js and import-map helper, licenses and checksums
 tools/              captures, review generation, intro recording and regression checks
 docs/screenshots/   images used in this README
 docs/reconstruction/ references, comparisons, audit, reports and QA results
@@ -202,8 +214,10 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
 - **Unofficial model:** dimensions, seating inventory, facade, roof engineering and site layout require club drawings. Sources and confidence limits are recorded in the [reconstruction report](docs/reconstruction/REPORT.md).
-- **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the `es-module-shims` CDN fallback; WebGL and network access for three.js are still required.
+- **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the locally hosted `es-module-shims` helper. WebGL is required.
 
 ## Tech
 
 JavaScript (ES modules) · [three.js](https://threejs.org/) r128 · plain HTML and CSS · no bundler
+
+Third-party JavaScript versions, upstream URLs and SHA256 checksums are recorded in [assets/vendor/sources.json](assets/vendor/sources.json), with the original MIT licenses alongside the unmodified distributions.

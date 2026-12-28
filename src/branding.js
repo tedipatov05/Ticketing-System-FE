@@ -6,7 +6,7 @@ const textures = new Map();
 export async function loadBranding() {
   const image = new Image();
   image.src = new URL('../assets/cska-crest.webp', import.meta.url).href;
-  await image.decode();
+  await image.decode().catch(() => { throw new Error('Could not load club crest: ' + image.src); });
   crestImage = image;
 }
 
