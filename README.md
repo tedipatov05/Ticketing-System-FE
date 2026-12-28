@@ -2,7 +2,27 @@
 
 An interactive 3D seat picker for **Стадион „Българска армия"** (CSKA Sofia). Fly over the stadium, choose a stand and block, select seats and preview the view from them. You can also upgrade a seat to a VIP skybox armchair and combine several seats in a demo order.
 
-It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
+The standalone stadium runs entirely in the browser with [three.js](https://threejs.org/) and needs no build step. An additional **Angular ticketing platform** now wraps the same model with event browsing, integrated seat selection, order review and demo order history. No live backend or payments are connected.
+
+## CSKA ticketing platform
+
+The Bulgarian platform follows the club's public ticketing site's visual language and integrates the actual 3D seat picker. Its demo event has no real fixture date or opponent. The original stadium remains available independently.
+
+```bash
+npm ci --prefix platform
+npm start --prefix platform
+# Open http://127.0.0.1:4200
+```
+
+Requires Node **22.22.3+ or 24.15+** within the supported major versions (see platform/package.json). Angular 22 uses a separate build under `platform/`. The landing page loads local images; Three.js, geometry and textures load only when opening the ticket selection page. The automatic stadium intro, seat POV, VIP upgrades and day/night controls are preserved.
+
+![CSKA ticketing platform with the existing stadium](docs/platform/01-platform-home.jpg)
+
+Production build: `npm run build --prefix platform`. Serve `platform/dist/platform/browser/` over HTTP. Hash-based application routes work on a static host without rewrite rules; the embedded stadium is at `stadium/index.html`. See the [platform architecture, backend contract and validation report](docs/platform/README.md) for deployment, integration details and remaining work.
+
+The demo supports up to six seats in one stand, real seat IDs from the model, adjacent-seat selection, review/back without losing the camera or selection, and a confirmation clearly identified as a demo. Completed demo seats remain unavailable for that event in the current browser tab. Contact fields are neither sent nor stored; the history in session storage contains seat/order details only. Prices remain the existing model's **example BGN values**, not current club tariffs.
+
+`node tools/check-platform.mjs` checks the production build in Chrome and regenerates the platform screenshots. Install `tools/` dependencies first as described below; use `--software` if hardware WebGL is unavailable.
 
 **Architectural plans:** [drawing/model comparison](docs/plans/index.html) · [measurement report and remaining differences](docs/plans/REPORT.md). The supplied site and floor PDFs now calibrate the inner bowl, rounder corners and sector А’s lower rows and staircase positions. Exterior room layouts, levels and official seat inventory still need reconciliation.
 

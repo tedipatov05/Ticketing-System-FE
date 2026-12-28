@@ -20,6 +20,7 @@ import { lin, addRoofOcclusion } from './materials.js';
 import { createIntroVideo } from './introvideo.js';
 import { loadBranding } from './branding.js';
 import { loadSurfaceTextures, disposeSurfaceTextures } from './surfaces.js';
+import { createPlatformBridge } from './platform-bridge.js';
 
 const bootEl = document.getElementById('boot');
 const bootText = t => {
@@ -31,6 +32,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 const step = async t => { bootText(t); await frame(); };
 
 async function main() {
+  const platform = createPlatformBridge();
   await step('Starting…');
   // weak devices: the opening flight is a recording that plays right away while the stadium is built behind it
   let introVideo = null;
@@ -165,6 +167,7 @@ async function main() {
     onTogether: n => ctl.together(n),
   });
   ctl = initInteraction({ camera, canvas, L, paint, roof, boards, sky, ui, snapshot,
+    onSelection: platform?.selectionChanged, onCheckout: platform?.checkout, onDirectVip: platform?.directVip,
     noIntro: !!introVideo || !Q.intro });
 
   let forced = true;                                // something outside the controller changed: draw once
@@ -319,6 +322,7 @@ async function main() {
   // for debugging in the console
   function dispose() {
     if (disposed) return; disposed = true; detailState = 'disposed';
+    platform?.dispose();
     renderer.setAnimationLoop(null); removeEventListener('resize', resize);
     nightButton.removeEventListener('click', toggleNight);
     detailRetry.removeEventListener('click', finishDetails); detailStatus.hidden = true; surfaceLoader.dispose();
@@ -341,6 +345,7 @@ async function main() {
   ctl.update(0); renderer.render(scene, camera);
   finishDetails();
   Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, lighting, startup, dispose } });
+  platform?.attach(ctl, L, dispose);
   if (bootEl) { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 250); }
   // the recording plays to its end (or until it is skipped), then the live stadium shows through
   if (introVideo) { await introVideo.ended; ctl.markDirty(); await frame(); document.body.classList.remove('intro'); introVideo.finish(); }

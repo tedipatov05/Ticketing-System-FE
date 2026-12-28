@@ -34,6 +34,14 @@ export function initInteraction(o) {
   let inspecting = false, lastPick = -1;               // inspecting: the single-seat ticket belongs to a cart seat
   const inCart = i => cart.findIndex(c => c.seat === i);
   const itemPrice = c => (c.vip ? VIP_PRICE : blocks[seats[c.seat].block].price);
+  // Public integration data; never expose the mutable cart or Three.js objects.
+  const selection = () => cart.map(c => {
+    const s = seats[c.seat], b = blocks[s.block];
+    return { id: c.vip ? `vip:${c.vip.chair}` : `seat:${c.seat}`, modelSeatId: c.seat,
+      sector: stands[s.stand].sector, gate: stands[s.stand].gate, block: b.num, row: s.row, seat: s.num,
+      priceMinor: Math.round(itemPrice(c) * 100), currency: 'BGN',
+      vip: c.vip ? { box: c.vip.box, chair: c.vip.chair, number: c.vip.num } : null };
+  });
 
   // ─── camera ───────────────────────────────────────────────────────────────
   const eye = new THREE.Vector3(), tgt = new THREE.Vector3();
@@ -288,6 +296,7 @@ export function initInteraction(o) {
   });
 
   function refreshCart() {
+    o.onSelection?.({ items: selection(), level: st.level, block: st.block, busy: st.level === 'fly' });
     ui.cart.set({
       items: cart.map(c => { const s = seats[c.seat], b = blocks[s.block]; return {
         i: c.seat, title: `${b.num} · Row ${s.row} · Seat ${s.num}`, sub: `${stands[s.stand].label} · Gate ${stands[s.stand].gate}`,
@@ -345,6 +354,7 @@ export function initInteraction(o) {
   }
   async function bookCart() {
     if (!cart.length) return;
+    if (o.onCheckout) { o.onCheckout(); return; }
     const items = cart.map(c => { const s = seats[c.seat], b = blocks[s.block]; return {
       view: shot(seatEye(L, c.seat)), sector: stands[s.stand].label, gate: stands[s.stand].gate, block: b.num, row: s.row, seat: s.num,
       price: itemPrice(c), vip: c.vip ? `Skybox ${c.vip.box} · armchair ${c.vip.num}` : '' }; });
@@ -478,6 +488,14 @@ export function initInteraction(o) {
       cart[inCart(st.seat)].vip = { box: st.box.id, lv: st.box.lv, num: sky.chairs[st.chair].num, chair: st.chair };
       ui.ticket.vip('booked'); ui.toast(`Row ${seats[st.seat].row} · Seat ${seats[st.seat].num} upgraded to Skybox ${st.box.id}`);
       return goBlock(seats[st.seat].block);
+    }
+    if (o.onDirectVip) {
+      if (cart.length) return ui.toast('Please finish or clear your current order before choosing a separate skybox ticket.');
+      const ch = sky.chairs[st.chair];
+      o.onDirectVip({ id: `vip:${st.chair}`, modelSeatId: null, sector: 'А', gate: stands[st.stand].gate,
+        block: `Skybox ${st.box.id}`, row: ch.lv + 2, seat: ch.num, priceMinor: VIP_PRICE * 100, currency: 'BGN',
+        vip: { box: st.box.id, chair: st.chair, number: ch.num } });
+      return;
     }
     ui.ticket.vip('booked'); await goUp();
   }
@@ -687,6 +705,18 @@ export function initInteraction(o) {
   const idle = f => (...a) => (st.level === 'fly' ? null : f(...a));   // ignore buttons mid-flight
   return {
     update, back,
+    selection,
+    openBlock: idle(i => Number.isInteger(i) && blocks[i] && !blocks[i].soldOut && blocks[i].free > 0 && goBlock(i)),
+    applyUnavailable: ids => {
+      for (const id of ids) {
+        const match = /^(seat|vip):(\d+)$/.exec(id); if (!match) continue;
+        const i = Number(match[2]);
+        if (match[1] === 'vip') { if (sky.chairs[i]) sky.chairs[i].taken = true; continue; }
+        const s = seats[i]; if (!s || s.sold) continue;
+        s.sold = true; blocks[s.block].free--; stands[s.stand].free--; delete blocks[s.block].taken;
+      }
+      changed();
+    },
     busy: () => intro.on || !!leg || st.level === 'fly',     // the camera is moving by itself
     takeDirty: () => { const d = dirty; dirty = false; return d; },
     markDirty: () => { dirty = true; },
