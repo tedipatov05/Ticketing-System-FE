@@ -18,10 +18,12 @@ export function isFanCard(value: unknown): value is FanCard {
 }
 
 // Used both by the form and by confirmation: bypassing form validation must not
-// bypass the rule. `issued` must contain holders for this event only.
+// bypass the rule. `issued` includes this event and any overlapping subscriptions.
 export function validateTicketHolders(
-  seatIds: readonly string[], input: unknown, issued: readonly FanCard[] = [],
+  seatIds: readonly string[], input: unknown, issued: readonly FanCard[] = [], scope: 'match' | 'season' = 'match',
 ): TicketHolder[] {
+  const unit = scope === 'season' ? 'Карта' : 'Билет';
+  const period = scope === 'season' ? 'сезон' : 'мач';
   if (!seatIds.length || !Array.isArray(input) || input.length !== seatIds.length ||
     new Set(seatIds).size !== seatIds.length)
     throw Error('Всеки билет трябва да има точно една фен карта с ID на карта и ID на фен.');
@@ -38,16 +40,16 @@ export function validateTicketHolders(
   return seatIds.map((seatId, i) => {
     const holder = bySeat.get(seatId);
     if (!isFanCard(holder))
-      throw Error(`Билет ${i + 1}: въведи ID на карта и ID на фен (до ${FAN_ID_MAX_LENGTH} символа).`);
+      throw Error(`${unit} ${i + 1}: въведи ID на карта и ID на фен (до ${FAN_ID_MAX_LENGTH} символа).`);
     const cardId = normalizeFanId(holder.cardId), fanId = normalizeFanId(holder.fanId);
     if (usedFans.has(fanId))
-      throw Error(`Билет ${i + 1}: този фен вече е добавен. Един фен може да има само един билет за този мач.`);
+      throw Error(`${unit} ${i + 1}: този фен вече е добавен. Един фен може да има само ${scope === 'season' ? 'един абонамент' : 'един билет'} за този ${period}.`);
     if (usedCards.has(cardId))
-      throw Error(`Билет ${i + 1}: тази фен карта вече е използвана в поръчката. Въведи карта на друг фен.`);
+      throw Error(`${unit} ${i + 1}: тази фен карта вече е използвана в поръчката. Въведи карта на друг фен.`);
     if (issuedFans.has(fanId))
-      throw Error(`Билет ${i + 1}: този фен вече има билет за този мач в завършена демо поръчка.`);
+      throw Error(`${unit} ${i + 1}: този фен вече има билет или абонамент за този ${period} в завършена демо поръчка.`);
     if (issuedCards.has(cardId))
-      throw Error(`Билет ${i + 1}: тази фен карта вече е използвана за този мач в завършена демо поръчка.`);
+      throw Error(`${unit} ${i + 1}: тази фен карта вече е използвана за този ${period} в завършена демо поръчка.`);
     usedFans.add(fanId); usedCards.add(cardId);
     return { seatId, cardId, fanId };
   });

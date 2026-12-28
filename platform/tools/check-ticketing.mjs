@@ -14,7 +14,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, experimentalDecorators: true,
 } }).outputText.replace("'./fan-cards'", JSON.stringify(new URL('../src/app/fan-cards.ts', import.meta.url).href));
 await writeFile(new URL('ticketing.mjs', output), compiled);
-const { OrderHistory, DemoTicketingGateway, DEMO_EVENT } = await import(new URL('ticketing.mjs', output));
+const { OrderHistory, DemoTicketingGateway, DEMO_EVENT, DEMO_SEASON } = await import(new URL('ticketing.mjs', output));
 const buyer = { name: 'Demo Fan', email: 'fan@example.com' };
 const seat = n => ({ id:'seat:'+n, modelSeatId:n, sector:'Г', gate:'Г1', block:'Г3', row:14, seat:n+1, priceMinor:2500, currency:'BGN', vip:null });
 const holder = (s, cardId='CARD-0001', fanId='FAN-0001') => ({seatId:s.id, cardId, fanId});
@@ -93,5 +93,53 @@ test('confirmation is atomic for the same fan, and retries do not create extra t
   assert.equal(history.orders().length,1);
   const retry=await gateway.confirm(quotes[0].id,buyer,[holder(seats[0])],'key-0');
   assert.equal(retry.reference,history.orders()[0].reference);
+  assert.equal(history.orders().length,1);
+});
+
+test('season quotes use their own regular/VIP tariffs and preserve the season snapshot',async()=>{
+  const {gateway}=setup();
+  const products=await gateway.events();
+  assert.equal(products.filter(p=>p.kind==='season').length,1);
+  const q=await gateway.quote(DEMO_SEASON.id,[{...seat(1),priceMinor:1},seat(2)]);
+  assert.equal(q.totalMinor,50000); assert.equal(q.product.season,'2026/27');
+  const vip={...seat(3),id:'vip:3',modelSeatId:null,vip:{box:1,chair:3,number:4}};
+  const vq=await gateway.quote(DEMO_SEASON.id,[vip]); assert.equal(vq.totalMinor,250000);
+  const order=await gateway.confirm(q.id,buyer,[holder(seat(1)),holder(seat(2),'CARD-2','FAN-2')],'season');
+  assert.equal(order.product.kind,'season'); assert.equal(order.eventId,DEMO_SEASON.id);
+});
+
+test('season ownership blocks duplicate seats and fans in covered matches and further season orders',async()=>{
+  const {gateway,history}=setup(), first=seat(1);
+  const q=await gateway.quote(DEMO_SEASON.id,[first]);
+  await gateway.confirm(q.id,buyer,[holder(first)],'season');
+  await assert.rejects(gateway.quote(DEMO_EVENT.id,[first]),/вече е заето/);
+  const mq=await gateway.quote(DEMO_EVENT.id,[seat(2)]);
+  await assert.rejects(gateway.confirm(mq.id,buyer,[holder(seat(2))],'match'),/фен вече има билет/);
+  const sq=await gateway.quote(DEMO_SEASON.id,[seat(3)]);
+  await assert.rejects(gateway.confirm(sq.id,buyer,[holder(seat(3))],'season-again'),/за този сезон/);
+  assert(history.unavailable(DEMO_EVENT.id).includes(first.id));
+});
+
+test('existing match seats/fans block a conflicting season card, but distinct matches stay independent',async()=>{
+  const {gateway,history}=setup(), first=seat(1);
+  const q=await gateway.quote(DEMO_EVENT.id,[first]);
+  const order=await gateway.confirm(q.id,buyer,[holder(first)],'match');
+  await assert.rejects(gateway.quote(DEMO_SEASON.id,[first]),/вече е заето/);
+  const sq=await gateway.quote(DEMO_SEASON.id,[seat(2)]);
+  await assert.rejects(gateway.confirm(sq.id,buyer,[holder(seat(2))],'season'),/за този сезон/);
+  history.add({...order,reference:'DEMO-OTHER-MATCH',eventId:'other-match',product:{...DEMO_EVENT,id:'other-match'},items:[{...seat(3),fanCard:{cardId:'CARD-3',fanId:'FAN-3'}}]});
+  const mq=await gateway.quote(DEMO_EVENT.id,[seat(3)]);
+  await gateway.confirm(mq.id,buyer,[holder(seat(3),'CARD-3','FAN-3')],'independent-match');
+  assert.equal(history.orders().length,3);
+});
+
+test('a concurrent season and covered-match confirmation cannot both issue to one fan',async()=>{
+  const {gateway,history}=setup();
+  const season=await gateway.quote(DEMO_SEASON.id,[seat(1)]), match=await gateway.quote(DEMO_EVENT.id,[seat(2)]);
+  const results=await Promise.allSettled([
+    gateway.confirm(season.id,buyer,[holder(seat(1))],'season'),
+    gateway.confirm(match.id,buyer,[holder(seat(2))],'match'),
+  ]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal(history.orders().length,1);
 });

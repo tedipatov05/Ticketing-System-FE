@@ -24,6 +24,10 @@ The demo supports up to six seats in one stand, each assigned to a different fan
 
 `node tools/check-platform.mjs` checks the production build in Chrome and regenerates the platform screenshots. Install `tools/` dependencies first as described below; use `--software` if hardware WebGL is unavailable.
 
+**Абонаментни карти:** open `/#/season-cards` from the navigation for the 2026/27 campaign, styled after the official ticketing page. Start the same 3D stadium, choose a seat or VIP chair, preview the view and complete a demo seasonal order. Every subscription requires a separate card ID and fan ID. Prices are explicitly labelled examples; both seats and fans are checked for overlap with the covered demo match. The model's block numbering still needs alignment with the club's official seat registry.
+
+![Subscription campaign with the integrated 3D seat picker](docs/platform/08-season-cards.jpg)
+
 **Architectural plans:** [drawing/model comparison](docs/plans/index.html) · [measurement report and remaining differences](docs/plans/REPORT.md). The supplied site and floor PDFs now calibrate the inner bowl, rounder corners and sector А’s lower rows and staircase positions. Exterior room layouts, levels and official seat inventory still need reconciliation.
 
 **Material realism:** [before/after viewer](docs/materials/index.html) · [detailed strategy and PDF analysis](docs/materials/STRATEGY.md). Seven matching cameras show the live material changes, including scanned concrete/asphalt, fine seat and turf detail, analytic pitch markings and dielectric glass.
@@ -229,7 +233,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 ## Notes and limitations
 
-- **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
+- **No backend yet:** availability is generated when the page loads, and booking is client-side only. The Angular platform keeps demo orders in the current tab's session storage; the standalone model keeps no order history after reload. There is no payment or real reservation.
 - **Unofficial model:** the model uses the supplied architectural plans and remains a demo for review. Dimensions, seating inventory, facade, roof engineering and site layout still need club verification. Sources and remaining differences are recorded in the [drawing-alignment report](docs/plans/REPORT.md).
 - **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the locally hosted `es-module-shims` helper. WebGL is required.
 

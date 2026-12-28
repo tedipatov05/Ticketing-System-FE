@@ -1,21 +1,22 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
-import { OrderHistory, money } from './ticketing';
+import { OrderHistory, money, orderProduct, productTitle } from './ticketing';
 
 @Component({ imports: [RouterLink, DatePipe], template: `
   <section class="wrap section orders-page"><span class="eyebrow">ТВОЯТ ИЗБОР</span><h1>Моите демо поръчки</h1><p>История за този раздел на браузъра. Няма издадени реални билети.</p>
     @if (history.storageNotice()) { <p role="status">{{history.storageNotice()}}</p> }
     @for (order of history.orders(); track order.reference) {
-      <article class="history-card"><header><div><span class="eyebrow">ДЕМО ПОРЪЧКА</span><h2>{{order.reference}}</h2><small>{{order.createdAt | date:'dd.MM.yyyy · HH:mm'}}</small></div><span class="pill">Завършена демонстрация</span></header>
-        <h3>ЦСКА – Гостуващ отбор</h3><p>Стадион „Българска армия“ · без насрочена дата</p>
+      @let product = orderProduct(order);
+      <article class="history-card"><header><div><span class="eyebrow">{{product.kind === 'season' ? 'АБОНАМЕНТНА КАРТА' : 'ДЕМО ПОРЪЧКА'}}</span><h2>{{order.reference}}</h2><small>{{order.createdAt | date:'dd.MM.yyyy · HH:mm'}}</small></div><span class="pill">Завършена демонстрация</span></header>
+        <h3>{{product.kind === 'season' ? product.title : productTitle(product)}}</h3><p>{{product.venue}} · {{product.dateLabel}}</p>
         <ul>@for (seat of order.items; track seat.id) { <li><div>{{seat.vip ? 'VIP ложа ' + seat.vip.box + ' · Кресло ' + seat.vip.number : 'Сектор ' + seat.sector + ' · Блок ' + seat.block + ' · Ред ' + seat.row + ' · Място ' + seat.seat}}@if (seat.fanCard; as card) { <small class="ticket-holder">ID на карта: {{card.cardId}} · ID на фен: {{card.fanId}}</small> } @else { <small>Фен карта не е въведена (стара демо поръчка).</small> }</div><b>{{money(seat.priceMinor)}}</b></li> }</ul>
         <footer><strong>Общо {{money(order.totalMinor)}}</strong><span>Не е валидно за вход</span></footer>
       </article>
     } @empty { <div class="empty empty-orders"><span aria-hidden="true">▤</span><h2>Още няма поръчки.</h2><p>Разгледай стадиона и избери своето място.</p><a class="button" routerLink="/tickets/army-demo">Към 3D стадиона →</a></div> }
   </section>
 ` })
-export class OrdersPage { history = inject(OrderHistory); money = money; }
+export class OrdersPage { history = inject(OrderHistory); money = money; orderProduct = orderProduct; productTitle = productTitle; }
 
 @Component({ imports: [RouterLink], template: `
   <section class="wrap section info-page"><span class="eyebrow">ОТ ТРИБУНАТА ДО ТЕРЕНА</span><h1>Избери с поглед към мача.</h1><p class="lead">Три стъпки, за да откриеш своето място на „Българска армия“.</p>

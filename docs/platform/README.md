@@ -6,7 +6,9 @@ This branch adds a Bulgarian ticketing experience around the current stadium. It
 
 Reviewed [CSKA's website](https://cska.bg) and its linked [official ticketing platform](https://tickets.cska.bg/bg/) on 28 December 2026. The ticketing site showed a white header, official crest, red navigation and actions, a season-card promotion and a match listing. No upcoming matches were listed at the time of review. This implementation follows that visual language, adds the existing stadium as the main interactive experience and uses an explicitly unnamed demo fixture. The club links open the official services.
 
-Platform artwork comes from the project's own stadium renders. The official crest reuses the existing local asset. No remote fonts, analytics, payment SDKs or image services are loaded.
+The [official subscription campaign](https://tickets.cska.bg/bg/season-cards/) was also reviewed on 28 December 2026. It shows the 2026/27 cards featuring Димитър Пенев and Георги Велинов, an introduction and a static sector selector. This implementation follows that campaign layout and replaces the diagram-based choice with the existing live stadium. The sector purchase link redirects to club login; official seasonal tariffs could not be verified. No authenticated pages were accessed.
+
+Stadium artwork comes from the project's own renders. The official crest reuses the existing local asset; the subscription page uses a local copy of the club's campaign artwork, credited in [platform/assets/README.md](../../platform/assets/README.md). Club artwork is not CC0. No remote fonts, analytics, payment SDKs or image services are loaded.
 
 ## Run and deploy
 
@@ -29,6 +31,7 @@ For a deployment under `/club/`, use `npm run build --prefix platform -- --base-
 ```mermaid
 flowchart LR
     Events[Angular event page] --> Booking[Selection and order review]
+    Season[Subscription campaign] --> Booking
     Booking <--> Bridge[Versioned same-origin messages]
     Bridge <--> Stadium[Existing Three.js stadium]
     Booking --> Gateway[TicketingGateway]
@@ -39,6 +42,7 @@ flowchart LR
 
 - `platform/src/main.ts`: application shell and lazy routes. Uses Angular's default zoneless change detection and signals.
 - `platform/src/app/home.ts`: local artwork and event catalogue. Does not instantiate the viewer.
+- `platform/src/app/season-cards.ts` and its HTML template: subscription campaign at `/#/season-cards`. Instantiates the shared booking component only after the visitor starts seat selection.
 - `platform/src/app/stadium-viewer.ts`: iframe lifecycle, loading state, block navigation and message validation.
 - `platform/src/app/booking.ts`: selection → review → confirmation, form validation and error recovery. The iframe stays mounted during review so returning preserves the model and camera. Completion/navigation removes it.
 - `platform/src/app/ticketing.ts`: DTOs, injectable gateway, demo implementation, optional HTTP implementation, session history. Prices use integer minor units. Confirmation requires a fan card for every ticket.
@@ -47,13 +51,23 @@ flowchart LR
 
 The parent accepts messages only from its own iframe, on the same origin, with the matching random channel and protocol version. The child similarly verifies origin, parent window, version and channel. Payloads have runtime checks. Public snapshots contain plain data; the Angular UI does not access mutable model objects or scrape the stadium's DOM.
 
-Protocol version 1 uses `source: cska-platform` for parent commands and `source: cska-stadium` for child events. Commands: `hello`, `block`, `together`, `inspect`, `remove`, `clear`, `unavailable`, `dispose`. Events: `ready`, `selection`, `checkout`. A seat is `seat:<model index>` and a hospitality chair is `vip:<chair index>`. These are **model IDs**, not an official club seat registry. An upgraded ticket retains `modelSeatId` alongside its VIP ID, matching the original demo's regular-seat-plus-upgrade behavior. Direct skybox selection can also produce a single VIP order without a regular seat.
+Protocol version 1 uses `source: cska-platform` for parent commands and `source: cska-stadium` for child events. Commands: `hello`, `pricing`, `block`, `together`, `inspect`, `remove`, `clear`, `unavailable`, `dispose`. Events: `ready`, `selection`, `checkout`. A seat is `seat:<model index>` and a hospitality chair is `vip:<chair index>`. These are **model IDs**, not an official club seat registry. An upgraded ticket retains `modelSeatId` alongside its VIP ID, matching the original demo's regular-seat-plus-upgrade behavior. Direct skybox selection can also produce a single VIP order without a regular seat.
+
+The optional `pricing` command takes `{ sectorMinor: { А, Б, В, Г }, vipMinor }` in integer BGN minor units. The child validates it and accepts it once, before selection. The parent waits for `ready.pricingConfigured` before enabling the seasonal viewer. This updates block/stand prices, hover labels, the regular and VIP tickets, upgrade differences and the model cart. Each new viewer starts with the original match defaults. Seasonal quotes independently calculate prices from the product catalogue rather than accepting viewer totals.
 
 The intro remains automatic and skippable. The original English viewer UI is preserved inside the Bulgarian shell; help text explains its controls. Full viewer localization is a separate follow-up.
 
+## Subscription campaign
+
+The campaign uses product `season-2026-27`. Visitors can select up to six seats in one stand, inspect the view, choose or upgrade to a VIP chair, and assign a different fan card to each subscription. Review, confirmation and history identify the product as **Абонаментна карта · Сезон 2026/27**. Returning from review preserves the camera, selected seats and fan assignments. The heavy viewer is not loaded just to read the campaign.
+
+Example season prices: Г 250 лв., Б 300 лв., В 350 лв., А 600 лв., VIP 2,500 лв. These are demo BGN values, not official tariffs or a claim about the club's current sale currency. The public official map uses G17–G22, B8–B11, V12–V16 and A1–A5 category labels; the current model has different block numbering. No exact seat-registry mapping is claimed.
+
+Quotes and orders retain a product snapshot with `kind`, `season` and pricing. Legacy orders without a snapshot use the demo catalogue when possible. Within this demo, a subscription overlaps any demo match with the same `season`: completed seats and fan/card IDs are unavailable in both directions. Separate match products remain independent. This avoids issuing both a season card and a covered match ticket to the same fan. Actual competitions, included fixtures, exchanges, renewals, concessions, categories and prices must come from the club's backend; a matching season label alone is not a production entitlement model.
+
 ## Fan cards: one fan, one ticket per match
 
-Every regular ticket, upgraded ticket and direct VIP ticket requires **ID на карта** (card ID) and **ID на фен** (fan ID) during review. One buyer may purchase up to six tickets for six different fans. A repeated fan ID is rejected even if a different card ID is supplied; a repeated card ID is also rejected if paired with a different fan ID. Checks cover both the current order and completed orders for the same event. The same fan can attend a different event.
+Every regular ticket, upgraded ticket, direct VIP ticket and subscription requires **ID на карта** (card ID) and **ID на фен** (fan ID) during review. One buyer may purchase up to six places for six different fans. A repeated fan ID is rejected even if a different card ID is supplied; a repeated card ID is also rejected if paired with a different fan ID. Checks cover the current order and completed orders for the same event or overlapping subscription. The same fan can attend different matches when there is no covering subscription.
 
 The form keeps assignments by seat ID when returning to the stadium. Removing/replacing a seat discards its assignment rather than transferring it to another ticket. Both the form and the confirmation service validate the rule; direct calls to the demo gateway cannot bypass it. Confirmation checks and writes occur in one synchronous turn, so two concurrent demo submissions for one fan cannot both succeed. Retries with the same idempotency key return the original order.
 
@@ -101,9 +115,9 @@ The browser check serves the production build over real HTTP, exercises the real
 
 Validated on 28 December 2026: production build, strict TypeScript check, the full platform browser flow, reconstruction constraints, and standalone Г3/Г6/А2 selection and POV checks all passed. Desktop and mobile captures reported no missing resources or browser errors.
 
-Six service tests exercise confirmation without the form: missing/invalid/extraneous/reordered assignments, normalized duplicates, previous regular/VIP orders, persistence beyond 50 orders, different-match eligibility, legacy history, concurrency and idempotency. The browser check additionally verifies required fan-card fields, duplicate card/fan errors, assignment preservation by seat, fan IDs in confirmation/history, same-match rejection after refresh (including VIP), and mobile fan-card layout.
+Ten service tests exercise confirmation without the form: missing/invalid/extraneous/reordered assignments, normalized duplicates, previous regular/VIP orders, persistence beyond 50 orders, different-match eligibility, legacy history, concurrency and idempotency. Seasonal tests check catalogue prices despite forged viewer amounts, regular/VIP tariffs, product snapshots, bidirectional match/subscription conflicts and concurrent overlapping confirmations. The browser check additionally verifies campaign lazy loading, automatic intro, synchronized seasonal block/ticket/upgrade prices, fan-card fields, assignment preservation, season confirmation/history, returning match prices and availability, and mobile campaign/model/checkout layout.
 
-The production build reports approximately **319 kB of initial JavaScript/CSS** (86 kB estimated compressed), with booking loaded as a separate chunk. Three.js and the stadium assets are fetched only on the booking route. These are bundle measurements, not a device-independent loading-time claim.
+The production build reports approximately **325 kB of initial JavaScript/CSS** (87 kB estimated compressed), with booking and campaign loaded as separate chunks. Three.js and stadium assets are fetched on the booking route or after starting the subscription picker. These are bundle measurements, not a device-independent loading-time claim.
 
 ![Seat selection with synchronized Angular order summary](02-platform-seat-selection.jpg)
 
@@ -116,3 +130,15 @@ The production build reports approximately **319 kB of initial JavaScript/CSS** 
 | ![Mobile landing](05-platform-mobile.jpg) | ![Mobile stadium](06-platform-mobile-stadium.jpg) |
 
 ![Per-ticket fan cards on mobile](07-platform-mobile-fan-cards.jpg)
+
+![Subscription campaign](08-season-cards.jpg)
+
+![Seasonal prices and VIP choice in the live stadium](09-season-selection.jpg)
+
+| Subscription review | Subscription confirmation |
+| --- | --- |
+| ![Season review](10-season-review.jpg) | ![Season confirmation](11-season-confirmation.jpg) |
+
+| Mobile campaign | Mobile subscription picker |
+| --- | --- |
+| ![Mobile campaign](12-season-mobile.jpg) | ![Mobile picker](13-season-mobile-stadium.jpg) |

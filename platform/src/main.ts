@@ -13,6 +13,7 @@ import { TICKETING, DemoTicketingGateway } from './app/ticketing';
       <a class="brand" routerLink="/" aria-label="ЦСКА · начало"><img src="media/cska-crest.webp" alt="Емблема на ЦСКА" width="54" height="68"><span><b>ЦСКА</b><small>ДОМЪТ НА АРМЕЙЦИТЕ</small></span></a>
       <nav aria-label="Основна навигация">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">Билети</a>
+        <a routerLink="/season-cards" routerLinkActive="active">Абонаментни карти</a>
         <a routerLink="/information" routerLinkActive="active">Как работи</a>
         <a href="https://cska.bg" target="_blank" rel="noopener noreferrer" class="club-link">Клубът ↗</a>
       </nav>
@@ -29,6 +30,7 @@ bootstrapApplication(App, { providers: [
   provideHttpClient(), { provide: TICKETING, useExisting: DemoTicketingGateway },
   provideRouter([
     { path: '', loadComponent: () => import('./app/home').then(m => m.HomePage), title: 'ЦСКА · Билети и 3D стадион' },
+    { path: 'season-cards', loadComponent: () => import('./app/season-cards').then(m => m.SeasonCardsPage), title: 'ЦСКА · Абонаментни карти 2026/27' },
     { path: 'tickets/:eventId', loadComponent: () => import('./app/booking').then(m => m.BookingPage), title: 'ЦСКА · Избери своето място' },
     { path: 'orders', loadComponent: () => import('./app/pages').then(m => m.OrdersPage), title: 'ЦСКА · Демо поръчки' },
     { path: 'information', loadComponent: () => import('./app/pages').then(m => m.InformationPage), title: 'ЦСКА · Как работи' },

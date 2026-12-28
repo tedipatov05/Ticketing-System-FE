@@ -21,6 +21,7 @@ export function initInteraction(o) {
   const { camera, canvas, L, paint, roof, boards, sky, ui, snapshot } = o;
   const noIntro = !!o.noIntro;                                   // a recorded video plays instead of the live opening flight
   const { seats, blocks, stands } = L;
+  let vipPrice = VIP_PRICE;
 
   const st = { level: 'stadium', stand: -1, block: -1, seat: -1, box: null, chair: -1 };
   const hv = { stand: -1, block: -1, seat: -1, chair: -1, box: -1 };
@@ -33,7 +34,7 @@ export function initInteraction(o) {
   const cart = [];                                     // [{ seat, vip: null | { box, lv, num, chair } }]
   let inspecting = false, lastPick = -1;               // inspecting: the single-seat ticket belongs to a cart seat
   const inCart = i => cart.findIndex(c => c.seat === i);
-  const itemPrice = c => (c.vip ? VIP_PRICE : blocks[seats[c.seat].block].price);
+  const itemPrice = c => (c.vip ? vipPrice : blocks[seats[c.seat].block].price);
   // Public integration data; never expose the mutable cart or Three.js objects.
   const selection = () => cart.map(c => {
     const s = seats[c.seat], b = blocks[s.block];
@@ -257,11 +258,11 @@ export function initInteraction(o) {
     : `<div class="tt-m"><div class="tt-k">Block ${blocks[s.block].num} · Row ${s.row}</div><div class="tt-t">Seat ${s.num}</div><div class="tt-a ok">Free</div></div><div class="tt-p">${money(blocks[s.block].price)}</div>`;
   const tipPicked = s => `<div class="tt-m"><div class="tt-k">Block ${blocks[s.block].num} · Row ${s.row}</div><div class="tt-t">Seat ${s.num}</div><div class="tt-a ok">In your order · click to remove</div></div><div class="tt-p">${money(itemPrice(cart[inCart(s.i)]))}</div>`;
   const tipChair = c => `<div class="tt-m"><div class="tt-k">Skybox ${c.box} · Floor ${c.lv + 2}</div><div class="tt-t">Seat ${c.num}</div>` +
-    (c.taken ? `<div class="tt-a no">Taken</div></div>` : `<div class="tt-a ok">Leather armchair</div></div><div class="tt-p">${money(VIP_PRICE)}</div>`);
+    (c.taken ? `<div class="tt-a no">Taken</div></div>` : `<div class="tt-a ok">Leather armchair</div></div><div class="tt-p">${money(vipPrice)}</div>`);
 
   const freeChairs = box => sky.chairs.filter(c => c.box === box.id && !c.taken).length;
   const tipBox = box => { const n = freeChairs(box), total = sky.chairs.filter(c => c.box === box.id).length; return `<div class="tt-m"><div class="tt-k">VIP · Floor ${box.lv + 2} · ${stands[box.seg].label}</div><div class="tt-t">Skybox ${box.id}</div>` +
-    (n ? `<div class="tt-a ${n <= 2 ? 'few' : 'ok'}">${n} of ${total} armchairs free</div></div><div class="tt-p">${money(VIP_PRICE)}</div>` : `<div class="tt-a no">Sold out</div></div>`); };
+    (n ? `<div class="tt-a ${n <= 2 ? 'few' : 'ok'}">${n} of ${total} armchairs free</div></div><div class="tt-p">${money(vipPrice)}</div>` : `<div class="tt-a no">Sold out</div></div>`); };
 
   function hud() {
     dirty = true;
@@ -493,7 +494,7 @@ export function initInteraction(o) {
       if (cart.length) return ui.toast('Please finish or clear your current order before choosing a separate skybox ticket.');
       const ch = sky.chairs[st.chair];
       o.onDirectVip({ id: `vip:${st.chair}`, modelSeatId: null, sector: 'А', gate: stands[st.stand].gate,
-        block: `Skybox ${st.box.id}`, row: ch.lv + 2, seat: ch.num, priceMinor: VIP_PRICE * 100, currency: 'BGN',
+        block: `Skybox ${st.box.id}`, row: ch.lv + 2, seat: ch.num, priceMinor: vipPrice * 100, currency: 'BGN',
         vip: { box: st.box.id, chair: st.chair, number: ch.num } });
       return;
     }
@@ -705,6 +706,14 @@ export function initInteraction(o) {
   const idle = f => (...a) => (st.level === 'fly' ? null : f(...a));   // ignore buttons mid-flight
   return {
     update, back,
+    setPricing: pricing => {
+      for (const b of blocks) b.price = pricing.sectorMinor[stands[b.stand].sector] / 100;
+      stands.forEach((s, i) => {
+        const prices = blocks.filter(b => b.stand === i).map(b => b.price);
+        if (prices.length) s.priceFrom = Math.min(...prices);
+      });
+      vipPrice = pricing.vipMinor / 100; ui.setVipPrice(vipPrice); changed();
+    },
     selection,
     openBlock: idle(i => Number.isInteger(i) && blocks[i] && !blocks[i].soldOut && blocks[i].free > 0 && goBlock(i)),
     applyUnavailable: ids => {

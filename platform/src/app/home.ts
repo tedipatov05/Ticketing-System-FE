@@ -28,11 +28,11 @@ import { ClubEvent, TICKETING } from './ticketing';
   <section class="experience wrap"><div class="experience-image"><img src="media/16-daylight-pitch.jpg" alt="Гледката към терена от сектор Г в 3D модела" loading="lazy"><span>ПОГЛЕД ОТ ТРИБУНАТА</span></div>
     <div class="experience-copy"><span class="eyebrow">ПОВЕЧЕ ОТ СХЕМА НА СТАДИОНА</span><h2>Не просто място.<br>Твоята гледка към мача.</h2><p>Разгледай секторите, приближи избраната седалка и погледни към терена. Изпробвай дневно и вечерно осветление или разгледай VIP ложите.</p><a class="text-link" routerLink="/tickets/army-demo">Влез в стадиона <span>↗</span></a></div>
   </section>
-  <section class="official-banner wrap"><div><span class="eyebrow">ЗА ИСТИНСКИЯ МАЧ</span><h3>Официални билети и абонаментни карти</h3><p>Тук разглеждаш концепция. Актуалните предложения са в платформата на клуба.</p></div><a class="button outline" href="https://tickets.cska.bg/bg/" target="_blank" rel="noopener noreferrer">Към официалния сайт ↗</a></section>
+  <section class="official-banner wrap"><div><span class="eyebrow">ТВОЕТО МЯСТО ЗА СЕЗОНА</span><h3>Абонаментни карти 2026/27</h3><p>Избери място за сезона с нашия 3D стадион. Демонстрация без плащане.</p></div><a class="button outline" routerLink="/season-cards">Избери абонаментна карта ↗</a></section>
 ` })
 export class HomePage {
   private gateway = inject(TICKETING);
   events = signal<ClubEvent[] | null>(null); error = signal('');
   constructor() { void this.load(); }
-  async load() { this.error.set(''); try { this.events.set(await this.gateway.events()); } catch { this.error.set('Не успяхме да заредим събитията.'); } }
+  async load() { this.error.set(''); try { this.events.set((await this.gateway.events()).filter(e => e.kind !== 'season')); } catch { this.error.set('Не успяхме да заредим събитията.'); } }
 }

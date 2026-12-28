@@ -1,0 +1,50 @@
+<div class="season-page">
+  <section class="season-intro wrap">
+    <a routerLink="/" class="back-link">← Назад към билетите</a>
+    <div class="season-hero">
+      <div class="season-story">
+        <span class="eyebrow">ОБРАТНО У ДОМА · 2026/27</span>
+        <h1>Абонаментни карти</h1>
+        <p class="season-lead">Твоето място на „Българска армия“. За целия сезон.</p>
+        <p>Абонаментната карта е повече от посещение на мач. Тя е принадлежност към клуба и място сред армейците, от което да подкрепяш ЦСКА.</p>
+        <p>Кампанията за сезон 2026/27 е посветена на Димитър Пенев и Георги Велинов. Разгледай стадиона, виж гледката от трибуната и избери своето място в 3D.</p>
+        <b class="season-homecoming">Обратно у дома!</b>
+        @if (campaign()) { <button class="button" (click)="start()">Избери място в 3D <span>↗</span></button> }
+        <small>Демонстрация · без реална продажба на абонаментни карти</small>
+      </div>
+      <figure class="season-campaign-art">
+        <img src="media/season-campaign-2026-27.webp" alt="Официална кампания на ЦСКА за абонаментни карти 2026/27 с Димитър Пенев и Георги Велинов" fetchpriority="high">
+        <figcaption>Кампания на ПФК ЦСКА · сезон 2026/27</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="season-picker wrap" id="season-seat-picker" tabindex="-1" aria-label="Избор на място за абонаментна карта">
+    <div class="section-heading"><div><span class="eyebrow">ТВОЕТО МЯСТО ЗА СЕЗОНА</span><h2>Избери сектор и място</h2></div><span class="pill">Интерактивен 3D стадион</span></div>
+    @if (loading()) { <p role="status" class="empty">Зареждане на кампанията…</p> }
+    @else if (error()) { <div class="error" role="alert">{{error()}} <button (click)="load()">Опитай отново</button></div> }
+    @else if (campaign(); as season) {
+      @if (started()) { <ticket-booking [productId]="season.id" [embedded]="true" /> }
+      @else {
+        <div class="season-model-preview">
+          <img src="media/02-exterior.jpg" alt="Нашият 3D модел на стадион Българска армия" loading="lazy">
+          <div><span class="eyebrow light">ВИЖ ГЛЕДКАТА ПРЕДИ ДА ИЗБЕРЕШ</span><h3>Една карта.<br>Твоето място на трибуната.</h3><p>Избери сектор, блок и седалка. Погледни към терена от мястото, което ще бъде твое за сезона.</p><button class="button light-button" (click)="start()">Отвори 3D стадиона <span>↗</span></button></div>
+        </div>
+      }
+      @if (season.pricing; as pricing) {
+        <div class="season-tariffs"><div><h3>Демо сезонни цени</h3><p>За една абонаментна карта. Официалните тарифи и условия се потвърждават в платформата на клуба.</p></div><ul>
+          @for (sector of sectors; track sector) { <li><span>Сектор {{sector}}</span><b>{{money(pricing.sectorMinor[sector])}}</b></li> }
+          <li><span>VIP ложа</span><b>{{money(pricing.vipMinor)}}</b></li>
+        </ul></div>
+      }
+    } @else { <div class="empty"><h3>В момента няма активна кампания.</h3><p>Следи официалната платформа за следващите абонаментни карти.</p></div> }
+  </section>
+  <section class="season-information wrap">
+    <div class="season-benefits"><article><b>01</b><h3>Избери с поглед към терена</h3><p>3D разходка, изглед от седалката и дневно или вечерно осветление.</p></article><article><b>02</b><h3>Лично място за сезона</h3><p>Изборът се запазва като абонаментна карта за сезон 2026/27 в демо поръчките.</p></article><article><b>03</b><h3>Всеки фен със своя карта</h3><p>Въведи ID на карта и ID на фен за всеки абонамент. До 6 различни фенове в една поръчка.</p></article></div>
+    <div class="season-questions"><h2>Преди да избереш</h2>
+      <details><summary>Какво включва абонаментът?</summary><p>Тук показваме избор на място за сезон 2026/27. В демонстрацията абонаментът се свързва с демо домакинския мач. Реалният обхват на срещите, привилегиите, цените и условията се определят от клуба.</p></details>
+      <details><summary>Мога ли да избера карти за приятели?</summary><p>Да, до шест места в една трибуна. За всяка карта е необходим различен фен с ID на карта и ID на фен. Вече записан абонамент или билет за включен мач не позволява второ място за същия фен.</p></details>
+      <details><summary>Съвпада ли номерацията с официалната схема?</summary><p>3D изборът използва текущата номерация на модела. Тя трябва да се съгласува с официалния регистър на местата преди реални продажби.</p></details>
+    </div>
+    <div class="season-official"><div><h3>Официални абонаментни карти</h3><p>За актуалните условия и реална покупка посети платформата на ЦСКА.</p></div><a class="button outline" href="https://tickets.cska.bg/bg/season-cards/" target="_blank" rel="noopener noreferrer">Към официалната кампания ↗</a></div>
+  </section>
+</div>

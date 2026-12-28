@@ -13,6 +13,7 @@ export function createPlatformBridge() {
     .platform-embed #hint{white-space:normal}@media(max-width:700px){.platform-embed #hud{top:55px;right:12px}}`;
   document.head.append(style);
   let ctl, layout, disposeScene, previous = '', directVip = null, lastState = { items: [], busy: true, level: 'fly', block: -1 };
+  let pricingConfigured = false;
   const send = (type, payload) => parent.postMessage({ source: 'cska-stadium', version: 1, channel, type, payload }, location.origin);
   const selectionChanged = state => {
     lastState = state;
@@ -22,7 +23,7 @@ export function createPlatformBridge() {
     if (next !== previous) { previous = next; send('selection', value); }
   };
   const ready = () => {
-    send('ready', { blocks: layout.blocks.map((b, i) => ({ index: i, label: b.num, sector: layout.stands[b.stand].sector,
+    send('ready', { pricingConfigured, blocks: layout.blocks.map((b, i) => ({ index: i, label: b.num, sector: layout.stands[b.stand].sector,
       available: b.free, away: !!b.away, priceMinor: Math.round(b.price * 100) })) });
     previous = ''; selectionChanged(lastState);
   };
@@ -32,6 +33,11 @@ export function createPlatformBridge() {
     const p = m.payload;
     if (m.type === 'hello') return ready();
     if (m.type === 'dispose') { disposeScene(); return; }
+    if (m.type === 'pricing' && !pricingConfigured && !ctl.selection().length && !directVip) {
+      const amount = v => Number.isInteger(v) && v > 0 && v <= 1000000;
+      if (!p || !amount(p.vipMinor) || !['А', 'Б', 'В', 'Г'].every(s => amount(p.sectorMinor?.[s]))) return;
+      ctl.setPricing(p); pricingConfigured = true; ready(); return;
+    }
     if (m.type === 'unavailable' && Array.isArray(p) && p.length <= 25000 && p.every(id => typeof id === 'string' && /^(seat|vip):\d+$/.test(id))) { ctl.applyUnavailable(p); ready(); return; }
     if (ctl.busy()) return;
     if (m.type === 'block' && Number.isInteger(p)) { directVip = null; ctl.openBlock(p); }

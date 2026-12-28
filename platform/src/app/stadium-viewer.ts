@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { StadiumSeat, isSeat, money } from './ticketing';
+import { SeatPricing, StadiumSeat, isSeat, money } from './ticketing';
 
 interface Block { index: number; label: string; sector: string; available: number; away: boolean; priceMinor: number; }
 export interface SelectionState { items: StadiumSeat[]; busy: boolean; level: string; block: number; }
@@ -10,7 +10,7 @@ export interface SelectionState { items: StadiumSeat[]; busy: boolean; level: st
     @for (block of blocks(); track block.index) { <option [value]="block.index" [disabled]="!block.available">{{block.label}}{{block.away ? ' · гости' : ''}} · {{money(block.priceMinor)}}{{!block.available ? ' · няма места' : ''}}</option> }
   </select><button class="small-button" [disabled]="state().busy || state().level !== 'block'" (click)="send('together', 2)">2 места заедно</button><button class="small-button" [disabled]="state().busy || state().level !== 'block'" (click)="send('together', 3)">3 заедно</button></div>
   <div class="stadium-frame">
-    <iframe #frame [src]="url" title="Интерактивен 3D избор на места на стадион Българска армия" (load)="handshake()" allow="fullscreen"></iframe>
+    <iframe #frame [src]="url" [attr.inert]="!ready() ? '' : null" title="Интерактивен 3D избор на места на стадион Българска армия" (load)="handshake()" allow="fullscreen"></iframe>
     @if (!ready()) { <div class="viewer-loading" role="status"><span class="spinner"></span>Подготвяме стадиона…</div> }
   </div>
   @if (slow()) { <div class="error" role="status">Зареждането отнема повече време. Проверете съобщението в 3D изгледа. <button (click)="reload()">Презареди 3D</button></div> }
@@ -18,6 +18,7 @@ export interface SelectionState { items: StadiumSeat[]; busy: boolean; level: st
 ` })
 export class StadiumViewer implements AfterViewInit, OnDestroy {
   @Input() unavailable: string[] = [];
+  @Input() pricing?: SeatPricing;
   @Output() selectionChange = new EventEmitter<SelectionState>();
   @Output() checkout = new EventEmitter<void>();
   @ViewChild('frame') frame?: ElementRef<HTMLIFrameElement>;
@@ -28,12 +29,17 @@ export class StadiumViewer implements AfterViewInit, OnDestroy {
   ready = signal(false); slow = signal(false); blocks = signal<Block[]>([]); money = money;
   state = signal<SelectionState>({ items: [], busy: true, level: 'fly', block: -1 });
   private timeout?: ReturnType<typeof setTimeout>;
+  private pricingSent = false;
   private receive = (e: MessageEvent) => {
     const m = e.data;
     if (e.origin !== location.origin || e.source !== this.frame?.nativeElement.contentWindow || !m || m.source !== 'cska-stadium' || m.version !== 1 || m.channel !== this.channel) return;
     if (m.type === 'ready' && Array.isArray(m.payload?.blocks)) {
       const blocks = m.payload.blocks as Block[];
       if (blocks.length > 100 || !blocks.every(b => Number.isInteger(b.index) && typeof b.label === 'string' && Number.isInteger(b.available) && Number.isInteger(b.priceMinor))) return;
+      if (this.pricing && !m.payload.pricingConfigured) {
+        if (!this.pricingSent) { this.pricingSent = true; this.send('pricing', this.pricing); }
+        return;
+      }
       const first = !this.ready(); this.ready.set(true); this.slow.set(false); clearTimeout(this.timeout); this.blocks.set(blocks);
       if (first && this.unavailable.length) this.send('unavailable', this.unavailable);
     }
@@ -52,7 +58,7 @@ export class StadiumViewer implements AfterViewInit, OnDestroy {
   }
   chooseBlock(event: Event) { const n = Number((event.target as HTMLSelectElement).value); this.send('block', n); }
   reload() {
-    this.send('dispose'); this.ready.set(false); this.slow.set(false);
+    this.send('dispose'); this.ready.set(false); this.slow.set(false); this.pricingSent = false;
     this.state.set({ items: [], busy: true, level: 'fly', block: -1 }); this.selectionChange.emit(this.state());
     this.channel = crypto.randomUUID(); this.url = this.sanitizer.bypassSecurityTrustResourceUrl(this.address()); this.watchLoad();
   }

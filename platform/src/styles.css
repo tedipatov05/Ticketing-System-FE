@@ -86,13 +86,15 @@ main:focus {
 .skip-link {
   position:fixed;
   top:-100px;
+  clip-path:inset(50%);
   left:20px;
   z-index:100;
   background:white;
   padding:16px
 }
 .skip-link:focus {
-  top:10px
+  top:10px;
+  clip-path:none
 }
 .demo-strip {
   background:#262225;
@@ -1693,4 +1695,83 @@ hr {
   .spinner {
     animation:none
   }
+}
+
+/* Subscription campaign and the shared 3D checkout. */
+.season-page { background:#fff; }
+.season-intro { padding-top:30px; padding-bottom:48px; }
+.season-hero { display:grid; grid-template-columns:1.15fr 1fr; gap:40px; align-items:center; }
+.season-story h1 { color:var(--red); text-transform:uppercase; font-size:clamp(32px,3.2vw,46px); margin-bottom:24px; }
+.season-story p { font-size:14px; color:#615c61; margin:16px 0; max-width:620px; }
+.season-story p.season-lead { font-size:22px; line-height:1.4; color:var(--ink); font-weight:700; letter-spacing:-.025em; }
+.season-homecoming { display:block; font-size:17px; margin:22px 0; }
+.season-story>small { display:block; color:var(--muted); font-size:10px; margin-top:14px; }
+.season-campaign-art { margin:0; }
+.season-campaign-art img { width:100%; max-height:490px; object-fit:contain; }
+.season-campaign-art figcaption { text-align:center; color:var(--muted); font-size:10px; margin-top:12px; }
+.season-picker { padding-top:30px; padding-bottom:20px; scroll-margin-top:20px; }
+.season-picker:focus { outline:none; }
+.season-model-preview { position:relative; min-height:400px; overflow:hidden; background:#161d21; color:white; }
+.season-model-preview>img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 58%; }
+.season-model-preview:after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#0c1721ed,#0c172199 45%,#0c172133); }
+.season-model-preview>div { position:relative; z-index:1; padding:50px; max-width:540px; }
+.season-model-preview h3 { font-size:34px; line-height:1.12; }
+.season-model-preview p { font-size:13px; color:#e0e1e3; margin:20px 0 24px; }
+.season-tariffs { display:grid; grid-template-columns:1fr 1.4fr; gap:30px; padding:28px 0; border-bottom:1px solid var(--line); }
+.season-tariffs h3 { font-size:20px; }
+.season-tariffs p { font-size:11px; color:var(--muted); margin-top:9px; max-width:340px; }
+.season-tariffs ul { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(5,1fr); gap:16px; align-items:center; }
+.season-tariffs li { border-left:1px solid var(--line); padding-left:15px; }
+.season-tariffs li span { display:block; font-size:11px; color:var(--muted); margin-bottom:8px; }
+.season-tariffs li b { font-size:14px; white-space:nowrap; }
+.season-information { padding-top:25px; padding-bottom:50px; }
+.season-benefits { display:grid; grid-template-columns:repeat(3,1fr); gap:30px; margin:15px 0 50px; }
+.season-benefits article { padding:26px; background:var(--paper); }
+.season-benefits article>b { color:#baada5; font-size:25px; font-weight:400; }
+.season-benefits h3 { margin:17px 0 12px; font-size:20px; }
+.season-benefits p { font-size:12px; color:var(--muted); }
+.season-questions { max-width:900px; }
+.season-questions h2 { font-size:28px; margin-bottom:20px; }
+.season-questions details { border-bottom:1px solid var(--line); padding:21px 0; }
+.season-questions summary { font-size:14px; font-weight:700; cursor:pointer; }
+.season-questions p { margin-top:16px; font-size:13px; color:var(--muted); }
+.season-official { margin-top:45px; display:flex; gap:30px; justify-content:space-between; align-items:center; background:var(--paper); padding:28px; }
+.season-official h3 { font-size:21px; }
+.season-official p { font-size:12px; color:var(--muted); margin-top:8px; }
+.season-official .button { flex-shrink:0; }
+.booking-wrap.embedded-booking { padding:25px 0 0; }
+.embedded-booking .booking-heading h2 { font-size:28px; }
+.embedded-booking .booking-heading .pill { display:none; }
+.embedded-booking .confirmation { padding:25px 0; }
+.receipt h3.receipt-product { font-size:17px; margin-bottom:22px; letter-spacing:-.02em; }
+@media(max-width:1100px) {
+  .season-tariffs { grid-template-columns:1fr; gap:22px; }
+  .season-tariffs p { max-width:none; }
+  .season-tariffs li:first-child { border:0; padding-left:0; }
+}
+@media(max-width:780px) {
+  .season-hero { grid-template-columns:1fr; gap:15px; }
+  .season-campaign-art img { max-height:330px; }
+  .season-benefits { grid-template-columns:1fr; gap:14px; }
+  .season-benefits article>b { float:right; }
+  .season-benefits h3 { margin-top:0; }
+  .season-official { flex-direction:column; align-items:flex-start; }
+}
+@media(max-width:500px) {
+  .season-intro { padding-top:24px; padding-bottom:25px; }
+  .season-story h1 { font-size:32px; }
+  .season-story p.season-lead { font-size:20px; }
+  .season-story p { font-size:13px; }
+  .season-campaign-art img { max-height:280px; }
+  .season-picker { padding-left:14px; padding-right:14px; padding-top:20px; }
+  .season-model-preview>div { padding:30px 24px; }
+  .season-model-preview h3 { font-size:29px; }
+  .season-model-preview { min-height:360px; }
+  .season-model-preview>img { height:120%; top:-10%; }
+  .season-tariffs { padding:25px 8px; }
+  .season-tariffs ul { grid-template-columns:repeat(2,1fr); gap:22px; }
+  .season-tariffs li { padding-left:0; border:0; }
+  .season-official { padding:23px; }
+  .season-official .button { width:100%; font-size:11px; padding:14px; }
+  .season-information { padding-top:0; }
 }
