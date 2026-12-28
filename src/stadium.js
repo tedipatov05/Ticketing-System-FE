@@ -337,6 +337,18 @@ function buildPlayerTunnelCover() {
 
 // ─── PITCH ───────────────────────────────────────────────────────────────────
 export function buildPitch(scene) {
+  // Fine turf fibres catch the light at seat height; a separate broad map carries mowing and paint.
+  const grain = canvasTex(256, 256, (g, w, h) => {
+    const random = makeRnd(1948), pixels = g.createImageData(w, h);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const value = 96 + Math.floor(random() * 64);
+      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value; pixels.data[i + 3] = 255;
+    }
+    g.putImageData(pixels, 0, 0);
+  });
+  grain.encoding = THREE.LinearEncoding; grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.repeat.set((PL + 6) / 2, (PW + 6) / 2);
+  const apronGrain = grain.clone(); apronGrain.repeat.set(0.5, 0.5); apronGrain.needsUpdate = true;
   // grass apron from the pitch out to the lower-tier wall
   const apronEdge = BHW + T1.d0 + 0.05;
   const outline = rrS(BHL + T1.d0 + 0.05, apronEdge, BCR + T1.d0 + 0.05).getPoints(24), contour = [];
@@ -351,15 +363,24 @@ export function buildPitch(scene) {
   });
   const apronShape = new THREE.Shape(contour);
   const apron = new THREE.Mesh(new THREE.ShapeGeometry(apronShape, 24).rotateX(-Math.PI / 2),
-    lam(0x2a7d30));
+    std(COL.grassDark, 0.98, 0, { bumpMap: apronGrain, bumpScale: 0.009 }));
+  apron.name = 'Grass apron';
   apron.position.y = 0.005; apron.receiveShadow = true; scene.add(apron);
 
   // pitch with mowing stripes drawn into one texture (no z-fighting strips)
   const tex = canvasTex(2048, 1365, (g, w, h) => {
-    const n = 18;
-    for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#2c8a34' : '#34a03c'; g.fillRect(i * w / n, 0, w / n + 1, h); }
+    const random = makeRnd(1879), pixels = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fieldX = x / w * (PL + 6) - 3;
+      const stripe = Math.floor(Math.max(0, Math.min(PL - 0.01, fieldX)) / (PL / 18));
+      const broad = Math.sin(x * 0.013 + Math.sin(y * 0.009)) * 0.018 + Math.sin(y * 0.025 + x * 0.006) * 0.014;
+      const shade = 1 + (stripe % 2 ? -0.055 : 0.055) + broad + (random() - 0.5) * 0.085;
+      const i = (y * w + x) * 4;
+      pixels.data[i] = 69 * shade; pixels.data[i + 1] = 108 * shade; pixels.data[i + 2] = 45 * shade; pixels.data[i + 3] = 255;
+    }
+    g.putImageData(pixels, 0, 0);
     const sx = w / (PL + 6), ox = 3 * sx, oy = 3 * sx, L = PL * sx, W = PW * sx;
-    g.strokeStyle = '#f4f7f2'; g.lineWidth = 0.12 * sx * 1.4;
+    g.strokeStyle = '#edf0e7'; g.lineWidth = 0.12 * sx;
     g.strokeRect(ox, oy, L, W);
     g.beginPath(); g.moveTo(ox + L / 2, oy); g.lineTo(ox + L / 2, oy + W); g.stroke();
     g.beginPath(); g.arc(ox + L / 2, oy + W / 2, 9.15 * sx, 0, Math.PI * 2); g.stroke();
@@ -373,18 +394,35 @@ export function buildPitch(scene) {
     });
   });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PL + 6, PW + 6).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ map: tex }));
+    std(0xffffff, 0.98, 0, { map: tex, bumpMap: grain, bumpScale: 0.009 }));
+  pitch.name = 'Playing surface';
   pitch.position.y = 0.02; pitch.receiveShadow = true; scene.add(pitch);
 
-  // goals with nets
-  const postMat = std(0xffffff, 0.5), net = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  // Open woven goal nets: fine white cords, with grass visible through the cells.
+  const postMat = std(0xeeefea, 0.48);
+  const netTex = canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1.5, h); g.fillRect(0, 0, w, 1.5);
+  });
+  netTex.encoding = THREE.LinearEncoding;
+  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+  const netPanel = (width, height) => {
+    const map = netTex.clone(); map.repeat.set(width / 0.12, height / 0.12); map.needsUpdate = true;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), std(0xffffff, 0.9, 0,
+      { alphaMap: map, transparent: true, alphaTest: 0.06, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.name = 'Woven goal net'; mesh.receiveShadow = true; return mesh;
+  };
   [-1, 1].forEach(s => {
     const gx = s * PL / 2, g = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 7.44), postMat); bar.position.set(gx, 2.44, 0); g.add(bar);
-    [-3.66, 3.66].forEach(z => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.44, 0.12), postMat); p.position.set(gx, 1.22, z); g.add(p); });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(7.32, 2.44), net); back.position.set(gx + s * 2, 1.22, 0); back.rotation.y = Math.PI / 2; g.add(back);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(2, 7.32), net); top.rotation.set(-Math.PI / 2, 0, Math.PI / 2); top.position.set(gx + s, 2.44, 0); g.add(top);
-    g.traverse(o => o.castShadow = true);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 7.44, 16).rotateX(Math.PI / 2), postMat);
+    bar.position.set(gx, 2.44, 0); bar.castShadow = true; g.add(bar);
+    [-3.66, 3.66].forEach(z => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.44, 16), postMat);
+      p.position.set(gx, 1.22, z); p.castShadow = true; g.add(p);
+      const side = netPanel(2, 2.44); side.position.set(gx + s, 1.22, z); g.add(side);
+    });
+    const back = netPanel(7.32, 2.44); back.position.set(gx + s * 2, 1.22, 0); back.rotation.y = Math.PI / 2; g.add(back);
+    const top = netPanel(2, 7.32); top.rotation.x = -Math.PI / 2; top.position.set(gx + s, 2.44, 0); g.add(top);
     scene.add(g);
   });
 
@@ -700,7 +738,7 @@ export function buildRoof(scene) {
   // profiled metal: fine ribs running from the facade to the inner edge
   const ribs = canvasTex(64, 8, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#b9bbbe'; g.fillRect(0, 0, w * 0.18, h); g.fillStyle = '#e3e4e6'; g.fillRect(w * 0.5, 0, w * 0.12, h); });
   ribs.wrapS = THREE.RepeatWrapping;
-  const membMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: ribs, roughness: 0.5, metalness: 0.35 });
+  const membMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: ribs, roughness: 0.68, metalness: 0.12 });
   const membrane = new THREE.Mesh(memb, membMat);
   membrane.castShadow = true; membrane.receiveShadow = true; grp.add(membrane);
 

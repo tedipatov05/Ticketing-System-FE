@@ -22,11 +22,15 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **View from your seat:** every sector, including Г, has seats available to explore in the demo. Select a seat, open it from "Your seats", then click "Sit here" on its ticket to look around from that position.
 - **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
-- **Day / night mode:** the louvre facade glows ЦСКА red at night.
+- **Day / night mode:** a smooth hazy sky and a small sun aligned with the shadows, softer daylight, textured turf with subtle mowing stripes, satin red seats and mottled concrete. At night, four roof floodlight banks illuminate the bowl and the louvre facade glows ЦСКА red. Goal nets use open woven mesh.
 
 ## Screenshots
 
 The gallery is captured from the current app. Booking screenshots use generated demo availability.
+
+| Daylight from sector Г | The same view under the floodlights |
+| :---: | :---: |
+| ![Textured pitch and softer daylight](docs/screenshots/16-daylight-pitch.jpg) | ![Night lighting from the roof banks](docs/screenshots/17-night-pitch.jpg) |
 
 ![Central sector А and the two skybox balconies](docs/screenshots/14-sector-a-skyboxes.jpg)
 
@@ -58,7 +62,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 ### Refresh the gallery
 
-The capture script uses Chrome and the real booking controls to regenerate all 15 images. It also checks selecting three adjacent seats, upgrading one to VIP, opening the order summary and selecting seats in both away blocks.
+The capture script uses Chrome and the real booking controls to regenerate all 17 images. It also checks day/night lighting restoration, shader errors, selecting three adjacent seats, upgrading one to VIP, opening the order summary and selecting seats in both away blocks.
 
 ```bash
 cd tools
@@ -133,7 +137,7 @@ src/
   introvideo.js     plays the recorded opening flight
   stadium.js        pitch, facade, roof, skyboxes, video boards, signs
   park.js           Borisova Gradina: trees, roads, plaza
-  lighting.js       sky, sun, floodlights
+  lighting.js       sky atmosphere, sun direction, day/night presets and roof floodlights
   materials.js      shared material helpers
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
@@ -145,6 +149,8 @@ docs/screenshots/   images used in this README
 `layout.js` imports nothing from three.js, so the seat layout and the picking maths can run in plain Node for tests.
 
 The header uses the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
+
+Lighting and material references include the [official stadium website](https://balgarskaarmiya.com/), its [UEFA category announcement photograph](https://balgarskaarmiya.com/news/posts/stadion-bulgarska-armiya-oficialno-poluchi-naj-visokata-kategoriya-na-uefa), and the [October 2026 stadium photographs on Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Balgarska_Armiya_Stadium), alongside the supplied seating references.
 
 ## Configuration
 

@@ -178,8 +178,8 @@ export function buildSeatMesh(L) {
   const lists = [[], []];
   for (const s of seats) { const k = isHomeAway(s) ? 1 : 0; part[s.i] = k; local[s.i] = lists[k].length; lists[k].push(s); }
 
-  const shellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.02 });        // satin moulded plastic
-  const steel = new THREE.MeshStandardMaterial({ color: 0xe4e7ea, roughness: 0.22, metalness: 0.9 });
+  const shellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0 });        // satin moulded plastic
+  const steel = new THREE.MeshStandardMaterial({ color: lin(0xb8bdc1), roughness: 0.46, metalness: 0.65 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
   const make = (geo, material, list, shadow) => {
     const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
@@ -196,7 +196,7 @@ export function buildSeatMesh(L) {
   };
   const shell = make(shellGeometry(), shellMat, lists[0], true);
   shell.name = 'Rounded spectator seats';
-  const classicMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
+  const classicMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
   const homeAway = make(classicSeatGeometry(), classicMat, lists[1], true);
   homeAway.name = 'Original home and away seats';
   const grp = new THREE.Group(); grp.name = 'Spectator seats';

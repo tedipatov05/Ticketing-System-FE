@@ -9,7 +9,7 @@ import {
   SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, aisleUs, segLen } from './layout.js';
-import { lin, std } from './materials.js';
+import { lin, std, concrete } from './materials.js';
 const STEP = 1.0;
 const recessedEntrance = b => !b.tunnel;
 export const OPEN_BACK_FLOOR = 6.0;   // open back of Г: top of the concourse roof behind the parapet (= louvre underside)   // the roof's front slab sits this far behind the second slab edge
@@ -113,14 +113,16 @@ export function buildBowl(L) {
   const EN = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EN, T1, 0);
   EN.push(...path([[T1.dEnd, T1.yEnd], [N_BACK, T1.yEnd], [N_BACK, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], [jitter(cT, 99), lin(0x24252a), cS]));
-  const full = new THREE.Mesh(OPEN_BACK_N < 5 ? sweep(EN, { us: uSamples(28, OPEN_BACK_N, 5 - OPEN_BACK_N), openings }) : new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));   // closed-back stands (none left: Г, В, Б are open)
+  const full = new THREE.Mesh(OPEN_BACK_N < 5 ? sweep(EN, { us: uSamples(28, OPEN_BACK_N, 5 - OPEN_BACK_N), openings }) : new THREE.BufferGeometry(), concrete({ vertexColors: true }));   // closed-back stands (none left: Г, В, Б are open)
   // sectors Г and В (photos): OPEN back — the top row ends on a light walkway with a low white parapet,
   // then nothing up to the roof but columns; the trees show through the louvres
   const EG = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EG, T1, 0);
   EG.push(...path([[T1.dEnd, T1.yEnd], [N_BACK + 0.6, T1.yEnd], [N_BACK + 0.6, T1.yEnd + 1.1], [N_BACK + 0.85, T1.yEnd + 1.1],
     [N_BACK + 0.85, OPEN_BACK_FLOOR], [BOWL_DEPTH + 3.6, OPEN_BACK_FLOOR]], [jitter(cT, 99), cW, cW, cW, lin(0x8f8c86)]));
-  grp.add(new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+  const openBowl = new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), concrete({ vertexColors: true }));
+  openBowl.name = 'Open stand concrete';
+  openBowl.castShadow = openBowl.receiveShadow = true; grp.add(openBowl);
 
   // ── sector А: lower seating, recessed catering windows, then two hospitality
   //    balconies with pale slab edges and dark lounges behind the outdoor chairs.
@@ -147,7 +149,7 @@ export function buildBowl(L) {
   const benchOpenings = DUGOUT.bays.map(([x0, x1]) => ({
     u0: A_SEG + 0.5 + x0 / mainLength, u1: A_SEG + 0.5 + x1 / mainLength, d0: T1.d0, d1: T1.d0,
   }));
-  const main = new THREE.Mesh(sweep(EA, { us: uSamples(28, A_SEG, 1), openings: [...openings, ...benchOpenings] }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const main = new THREE.Mesh(sweep(EA, { us: uSamples(28, A_SEG, 1), openings: [...openings, ...benchOpenings] }), concrete({ vertexColors: true }));
 
   // ── the two open vehicle-access corners beside the main stand: concrete floor out to a
   //    dark back wall with the vehicle gate, deck above
@@ -159,12 +161,12 @@ export function buildBowl(L) {
   const EU = path([[N_BACK + 0.4, yDeck], [N_BACK + 0.4, BOWL_TOP]], lin(0xffffff)).map(e => ({ ...e, uvScale: 6 }));
   const EUc = path([[N_BACK + 0.4, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], cS);
   for (const seg of [0, 1, 2, 3, 4, 5, 6, 7].filter(isOpenSeg)) {
-    const m = new THREE.Mesh(sweep(EO, { us: uSamples(28, seg, 1) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    const m = new THREE.Mesh(sweep(EO, { us: uSamples(28, seg, 1) }), concrete({ vertexColors: true }));
     if (seg === 7) { m.name = 'Г / А vehicle passage'; m.material.color.copy(lin(0xbbbbb7)); }
     m.receiveShadow = true; grp.add(m);
     if (seg === 7) grp.add(buildOpenCornerBackdrop(seg, yDeck));
     else grp.add(new THREE.Mesh(sweep(EU, { us: uSamples(28, seg, 1), uv: true }), slatMat()));
-    grp.add(new THREE.Mesh(sweep(EUc, { us: uSamples(28, seg, 1) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+    grp.add(new THREE.Mesh(sweep(EUc, { us: uSamples(28, seg, 1) }), concrete({ vertexColors: true })));
     grp.add(buildCornerDeck(seg));
   }
 
@@ -395,7 +397,7 @@ function buildAisles(L) {
       if (rise > 0.22) list.push([u, r.d + r.T * 0.75, r.y + rise / 4, 2 * f.hw - 0.06, rise / 2, r.T / 2]);
     }
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std(COL.aisle, 0.85), list.length);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), concrete({ color: lin(COL.aisle) }), list.length);
   mesh.name = 'Stair treads';
   list.forEach((a, i) => placeBox(mesh, i, ...a));
   mesh.instanceMatrix.needsUpdate = true;

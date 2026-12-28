@@ -216,17 +216,17 @@ export const BLOCKS_PER = { side: 8, end: 5, corner: 2 };   // fallback only —
 
 // ─── PALETTE (ЦСКА) ───────────────────────────────────────────────────────────
 export const COL = {
-  seatRed:   0xd2171d,   // ЦСКА red seats
+  seatRed:   0xb51e29,   // deep red moulded shells in the reference photos
   seatWhite: 0xf1eee8,   // white lettering
-  seatPress: 0xd2171d,   // press seats: red like the rest (close-up photo), tucked under the red desks
-  seatAway:  0xd2171d,   // away section Б6–Б7: red seats within the mesh enclosure
+  seatPress: 0xb51e29,   // press seats: red like the rest, tucked under the red desks
+  seatAway:  0xb51e29,   // away section Б6–Б7: red seats within the mesh enclosure
   seatTaken: 0x9c9a97,   // taken seats go grey (block view)
   seatGrey:  0xb9b7b3,   // "seats go grey, yours stays orange"
   pick:      0xff7a1a,   // the orange of the choice (guide Ch.06)
   soldTint:  0x7d7a77,   // a sold-out stand / block lights grey instead of orange
-  tread:     0xa8a49b,   // precast concrete treads
-  riser:     0x8f8b82,   // darker risers
-  aisle:     0xf4f2ec,   // much lighter aisle steps — they draw the radial lines
+  tread:     0xb2b1ac,   // neutral precast concrete treads
+  riser:     0x969791,   // darker risers
+  aisle:     0xdeddd6,   // pale concrete stair edges
   soffit:    0x77736b,
   fascia:    0xdcd9d3,   // light pitch-side wall
   facade:    0x2a2c30,   // dark wall behind the louvres
@@ -237,10 +237,10 @@ export const COL = {
   backRed:   0xb3141f,   // red vertical slat cladding at the back of the stands (IPA visualization)
   rim:       0xf3f2ee,   // white facade rim
   roof:      0xe6e4de,   // off-white roof deck seen from above (aerial photo, Dec 2026)
-  roofUnder: 0xe4e6e8,   // light grey corrugated underside (real photos)
+  roofUnder: 0xd5d9dc,   // light grey corrugated underside (real photos)
   steel:     0xbfc3c8,   // light silver roof steel (photo from Г18: no dark trusses)
-  grass:     0x2f8f36,
-  grassDark: 0x267a2d,
+  grass:     0x456c2d,
+  grassDark: 0x3e612b,
   plaza:     0xd3cec2,
   road:      0x3a3835,
   tree:      0x2f6a2a,

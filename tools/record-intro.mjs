@@ -28,7 +28,7 @@ if (!chrome) { console.error('No Chrome found: set CHROME=/path/to/chrome'); pro
 const args = ['--enable-webgl', '--ignore-gpu-blocklist'];
 if (process.env.SOFTWARE_GL) args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
 const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args });
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp4': 'video/mp4' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp4': 'video/mp4', '.webp': 'image/webp' };
 fs.mkdirSync(path.join(ROOT, 'assets'), { recursive: true });
 
 for (const v of variants) {

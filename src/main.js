@@ -12,7 +12,7 @@ import { Q } from './quality.js';
 import { generateLayout } from './layout.js';
 import { buildBowl } from './geometry.js';
 import { buildSeatMesh, makePainter } from './seats.js';
-import { buildSky, addLights } from './lighting.js';
+import { buildSky, addLights, LIGHTING } from './lighting.js';
 import { buildPitch, buildFacade, buildRoof, buildSkyboxes, buildScoreboard, buildPark, buildConcourseSigns } from './stadium.js';
 import { initInteraction } from './interaction.js';
 import { createUI } from './ticket.js';
@@ -37,16 +37,16 @@ async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // the stadium is static: draw the shadow map only when something that casts changes
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = LIGHTING.day.exposure;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(lin(0xdfe7ee), 700, 1900);
+  scene.fog = new THREE.Fog(lin(LIGHTING.day.fog), 480, 2100);
   const daySky = buildSky(), nightSky = buildSky(true);
   nightSky.visible = false;
   scene.add(daySky, nightSky);
@@ -57,10 +57,12 @@ async function main() {
   const buildEnv = night => {
     const env = new THREE.Scene(), sk = buildSky(night);
     sk.scale.setScalar(0.04); env.add(sk);                                      // fits inside the cube camera's range
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(night ? 0x10140e : 0x6b8452) }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(night ? 0x0d100f : 0x62685c) }));
     ground.position.y = -3; env.add(ground);
-    const pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(env, 0.02, 0.1, 200).texture;
-    pm.dispose(); return tex;
+    const pm = new THREE.PMREMGenerator(renderer), target = pm.fromScene(env, 0.025, 0.1, 200);
+    pm.dispose();
+    env.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    return target.texture;
   };
   let envDay = null, envNight = null;
   await step('Lighting…'); envDay = buildEnv(false); scene.environment = envDay;
@@ -89,7 +91,16 @@ async function main() {
 
   // Instanced meshes are culled by the bounding sphere of ONE instance at the origin in three r128, so aisles, tunnels,
   // armchairs, trusses, fins … vanished whenever the pitch centre left the view (every close camera). Draw them always.
-  scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+  const environmentMaterials = new Map();
+  scene.traverse(o => {
+    if (o.isInstancedMesh) o.frustumCulled = false;
+    for (const material of [].concat(o.material || [])) if (material.isMeshStandardMaterial) {
+      if (!environmentMaterials.has(material)) {
+        environmentMaterials.set(material, material.envMapIntensity);
+        material.envMapIntensity *= LIGHTING.day.environment; material.dithering = true;
+      }
+    }
+  });
   sky.bakeReflection(renderer);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
 
@@ -152,13 +163,13 @@ async function main() {
     daySky.visible = !on; nightSky.visible = on;
     if (on && !envNight) envNight = buildEnv(true);
     scene.environment = on ? envNight : envDay;
-    scene.fog.color.copy(lin(on ? 0x141629 : 0xdfe7ee));
-    lights.sun.intensity = on ? 0.12 : 3.1;
-    lights.hemi.intensity = on ? 0.12 : 0.45;
-    lights.flood.intensity = on ? 1.9 : 0;
+    const preset = LIGHTING[on ? 'night' : 'day'];
+    scene.fog.color.copy(lin(preset.fog));
+    lights.setNight(on);
+    environmentMaterials.forEach((base, material) => { material.envMapIntensity = base * preset.environment; });
     facade.bandMat.emissive = lin(on ? 0xd0142e : 0x000000);
     facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
-    renderer.toneMappingExposure = on ? 1.15 : 0.92;
+    renderer.toneMappingExposure = preset.exposure;
     sky.bakeReflection(renderer, on);
     renderer.shadowMap.needsUpdate = true; forced = true;
     document.getElementById('night-btn').textContent = on ? '☀ Day' : '☾ Night';
