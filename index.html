@@ -208,7 +208,7 @@
 
   /* loading screen: shown at once, while the stadium is built in steps (old phones take a few seconds) */
   #boot{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0c0f14;color:#eef1f4;
-    text-align:center;padding:24px;transition:opacity .6s}
+    text-align:center;padding:24px;transition:opacity .2s}
   #boot.done{opacity:0;pointer-events:none}
   #boot .bt{font:900 38px/1 "Arial Black",system-ui,sans-serif;letter-spacing:8px;color:#fff}
   #boot .bt::after{content:"";display:block;width:54px;height:4px;margin:14px auto 0;background:#d0142e}
@@ -218,6 +218,10 @@
   #boot details{max-width:min(90vw,640px);text-align:left;font-size:13px} #boot pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d9b5b9}
   #boot button{padding:10px 20px;border:1px solid #cf3449;border-radius:5px;background:#b51f33;color:white;cursor:pointer} #boot .bt2{max-width:90vw}
   #boot.err .sp{display:none} #boot.err .bs{color:#ffb0b6;font-size:15px}
+  #detail-status{position:fixed;right:16px;bottom:16px;z-index:40;padding:8px 12px;border:1px solid #ffffff25;border-radius:8px;background:#111923e8;color:#dbe0e6;font:12px system-ui,sans-serif;max-width:calc(100vw - 32px)}
+  #detail-status[hidden],#detail-retry[hidden]{display:none}
+  #detail-retry{margin-left:8px;padding:3px 8px;color:#fff;background:#a51c30;border:1px solid #dc4c60;border-radius:4px;cursor:pointer}
+  @media(max-width:560px){#detail-status{top:160px;bottom:auto}}
   /* start animation: fade from black, letterbox bars, title card */
   #intro-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:10;background:#07080a;transition:opacity .8s ease}
   #intro-video.out{opacity:0;pointer-events:none}
@@ -243,6 +247,7 @@
 </head>
 <body>
 <div id="boot"><div class="bt">ЦСКА</div><i class="sp"></i><div class="bs">Loading the stadium…</div><div class="bt2"></div></div>
+<div id="detail-status" hidden><span id="detail-text" role="status" aria-live="polite"></span><button id="detail-retry" type="button" hidden>Retry</button></div>
 <div id="lighting-loader" role="status" aria-live="polite" aria-atomic="true" hidden>
   <div class="loading-card"><i class="sp" aria-hidden="true"></i><div id="lighting-status">Updating the lighting…</div><p>Preparing your stadium view.</p></div>
 </div>
@@ -317,22 +322,22 @@
 {
   "imports": {
     "three": "./assets/vendor/three-r128.module.js",
-    "./src/branding.js": "./src/branding.js?v=7f96430c567fb536",
-    "./src/config.js": "./src/config.js?v=7f96430c567fb536",
-    "./src/geometry.js": "./src/geometry.js?v=7f96430c567fb536",
-    "./src/interaction.js": "./src/interaction.js?v=7f96430c567fb536",
-    "./src/introvideo.js": "./src/introvideo.js?v=7f96430c567fb536",
-    "./src/layout.js": "./src/layout.js?v=7f96430c567fb536",
-    "./src/lighting.js": "./src/lighting.js?v=7f96430c567fb536",
-    "./src/main.js": "./src/main.js?v=7f96430c567fb536",
-    "./src/materials.js": "./src/materials.js?v=7f96430c567fb536",
-    "./src/park.js": "./src/park.js?v=7f96430c567fb536",
-    "./src/quality.js": "./src/quality.js?v=7f96430c567fb536",
-    "./src/scene-utils.js": "./src/scene-utils.js?v=7f96430c567fb536",
-    "./src/seats.js": "./src/seats.js?v=7f96430c567fb536",
-    "./src/stadium.js": "./src/stadium.js?v=7f96430c567fb536",
-    "./src/surfaces.js": "./src/surfaces.js?v=7f96430c567fb536",
-    "./src/ticket.js": "./src/ticket.js?v=7f96430c567fb536"
+    "./src/branding.js": "./src/branding.js?v=a0bfe5f034804652",
+    "./src/config.js": "./src/config.js?v=a0bfe5f034804652",
+    "./src/geometry.js": "./src/geometry.js?v=a0bfe5f034804652",
+    "./src/interaction.js": "./src/interaction.js?v=a0bfe5f034804652",
+    "./src/introvideo.js": "./src/introvideo.js?v=a0bfe5f034804652",
+    "./src/layout.js": "./src/layout.js?v=a0bfe5f034804652",
+    "./src/lighting.js": "./src/lighting.js?v=a0bfe5f034804652",
+    "./src/main.js": "./src/main.js?v=a0bfe5f034804652",
+    "./src/materials.js": "./src/materials.js?v=a0bfe5f034804652",
+    "./src/park.js": "./src/park.js?v=a0bfe5f034804652",
+    "./src/quality.js": "./src/quality.js?v=a0bfe5f034804652",
+    "./src/scene-utils.js": "./src/scene-utils.js?v=a0bfe5f034804652",
+    "./src/seats.js": "./src/seats.js?v=a0bfe5f034804652",
+    "./src/stadium.js": "./src/stadium.js?v=a0bfe5f034804652",
+    "./src/surfaces.js": "./src/surfaces.js?v=a0bfe5f034804652",
+    "./src/ticket.js": "./src/ticket.js?v=a0bfe5f034804652"
   }
 }
 </script>

@@ -5,12 +5,19 @@ import { PL, PW } from './config.js';
 
 const textures = new Map();
 export async function loadSurfaceTextures(renderer) {
-  const loader = new THREE.TextureLoader();
-  await Promise.all(['concrete', 'asphalt', 'plastic', 'upholstery', 'coating', 'turf', 'paving'].map(async name => {
-    const url = new URL('../assets/textures/' + name + '.webp', import.meta.url).href;
-    const texture = await loader.loadAsync(url).catch(() => {
-      throw new Error('Could not load surface texture: ' + url);
+  const loader = new THREE.ImageLoader(), names = ['concrete', 'asphalt', 'plastic', 'upholstery', 'coating', 'turf', 'paving'];
+  const full = new Set();
+  let disposed = false, pending = null;
+  const urlFor = (name, preview = false) => new URL('../assets/textures/' + (preview ? 'preview/' : '') + name + '.webp', import.meta.url).href;
+  await Promise.all(names.map(async name => {
+    const image = await loader.loadAsync(urlFor(name, true)).catch(async () => {
+      // A missing preview must not prevent an otherwise complete deployment loading.
+      const image = await loader.loadAsync(urlFor(name)).catch(() => {
+        throw new Error('Could not load surface texture: ' + urlFor(name));
+      });
+      full.add(name); return image;
     });
+    const texture = new THREE.Texture(image); texture.needsUpdate = true;
     texture.name = name + ' — linear albedo / roughness / height';
     texture.encoding = THREE.LinearEncoding;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -18,6 +25,31 @@ export async function loadSurfaceTextures(renderer) {
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     textures.set(name, texture);
   }));
+  return {
+    upgrade(onUpdate = () => {}, yieldFrame = () => Promise.resolve()) {
+      if (disposed) return Promise.resolve(false);
+      if (pending) return pending;
+      pending = (async () => {
+        // Network/decode work runs concurrently. Reuse each bound Texture object
+        // and upload one image per paint boundary: no new materials or shaders.
+        const images = await Promise.all(names.filter(name => !full.has(name)).map(async name => {
+          try { return [name, await loader.loadAsync(urlFor(name))]; }
+          catch { return [name, null]; }
+        }));
+        for (const [name, image] of images) {
+          if (disposed) return false;
+          if (!image) continue;
+          await yieldFrame(); if (disposed) return false;
+          const texture = textures.get(name);
+          texture.image = image; texture.needsUpdate = true;
+          renderer.initTexture(texture); full.add(name); onUpdate();
+        }
+        return !disposed && full.size === names.length;
+      })().finally(() => { pending = null; });
+      return pending;
+    },
+    dispose() { disposed = true; },
+  };
 }
 export function disposeSurfaceTextures() { textures.forEach(t => t.dispose()); textures.clear(); contactTexture?.dispose(); contactTexture = null; }
 

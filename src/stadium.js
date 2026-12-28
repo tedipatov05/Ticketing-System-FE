@@ -861,6 +861,7 @@ export function buildRoof(scene) {
   let mats = null, last = -1, shadowChanged = true, castState = '';
   return {
     consumeShadowChange() { const c = shadowChanged; shadowChanged = false; return c; },
+    get opacity() { return last < 0 ? 1 : last; },
     group: grp,                      // things hung from the roof (screens) go in here too
     setOpacity(o) {
       if (o === last) return; last = o;
@@ -1004,6 +1005,8 @@ export function buildSkyboxes(scene) {
     interiorMaterials.forEach(material => { material.envMap = reflections.get(night).texture; material.needsUpdate = true; });
   };
   return { boxes, chairs, chairMesh, chairBase: base, lightOn, bakeReflection,
+    get lightIntensity() { return light.intensity; },
+    set lightIntensity(value) { light.intensity = value; },
     dispose() { reflections.forEach(target => target.dispose()); reflections.clear(); } };
 }
 

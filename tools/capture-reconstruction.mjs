@@ -15,7 +15,8 @@ const materials = process.argv.includes('--materials');
 const plans = process.argv.includes('--plans');
 const facade = process.argv.includes('--facade');
 const views = facade ? facadeViews : plans ? planViews : materials ? materialViews : reconstructionViews;
-const out = path.join(root, facade ? 'docs/facade' : plans ? 'docs/plans' : materials ? 'docs/materials' : 'docs/reconstruction', phase);
+const output = process.argv.find(arg => arg.startsWith('--output='))?.slice(9);
+const out = output ? path.resolve(root, output) : path.join(root, facade ? 'docs/facade' : plans ? 'docs/plans' : materials ? 'docs/materials' : 'docs/reconstruction', phase);
 fs.mkdirSync(out, { recursive: true });
 const chrome = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(fs.existsSync);
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -43,6 +44,7 @@ try {
   assert(await page.evaluate(() => !!window.__stadium), 'Scene failed to load: ' +
     await page.evaluate(() => document.querySelector('#boot')?.textContent || '') + '\n' + errors.join('\n'));
   const loadedMs = Date.now() - started;
+  await page.evaluate(() => window.__stadium.startup.ready);
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
   await page.addStyleTag({ content: 'body > :not(canvas):not(script){display:none!important}' });
   const metrics = [];

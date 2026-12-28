@@ -42,6 +42,7 @@ try {
   assert(await page.evaluate(() => !!window.__stadium), 'Stadium failed to load');
   await page.addStyleTag({ content: '*{transition:none!important;animation:none!important} #boot{display:none!important}' });
   // Advance the existing camera controller explicitly; do not wait for hundreds of GPU frames.
+  await page.evaluate(() => window.__stadium.startup.ready);
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
   const settle = async () => {
     await page.evaluate(async () => {

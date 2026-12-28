@@ -27,7 +27,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **View from your seat:** every sector, including Г, has seats available to explore in the demo. Select a seat, open it from "Your seats", then click "Sit here" on its ticket to look around from that position.
 - **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
-- **Surface materials:** local, metre-scaled albedo detail, roughness and height maps for concrete, asphalt, paving, plastic, upholstery, turf and coatings. Grass detail stays separate from the sharp field markings. Soft seat-contact shading and cached interior/exterior reflections improve shaded rows and glazing. The material library is 5.37 MiB; finish specifications remain visual estimates.
+- **Surface materials:** local, metre-scaled albedo detail, roughness and height maps for concrete, asphalt, paving, plastic, upholstery, turf and coatings. Grass detail stays separate from the sharp field markings. The first view uses 99 KiB of preview maps; the original 5.37 MiB detail library upgrades them in place. Soft seat-contact shading and cached interior/exterior reflections improve shaded rows and glazing; finish specifications remain visual estimates.
 - **Day / night mode:** a smooth hazy sky and a small sun aligned with the shadows, softer daylight, textured turf with subtle mowing stripes, satin red seats and mottled concrete. At night, four roof floodlight banks illuminate the bowl and the louvre facade glows ЦСКА red. A loading overlay appears before lighting/reflection updates and stays visible until the new view is rendered; repeated clicks are disabled during the switch. Goal nets use open woven mesh. Roof-opening occlusion reduces indirect sky light beneath the canopy; floodlight housings have LED lens arrays.
 
 ## Screenshots
@@ -118,16 +118,21 @@ All application modules use one content-derived revision in the import map, prev
 
 | Parameter | Effect |
 | --- | --- |
-| `?intro=0` | Skip the opening flight over the park |
+| `?intro=0` | Open directly at seat selection (also the default) |
 | `?night=1` | Start in night mode |
 | `?auto=1` | Play a scripted demo tour of the whole booking flow |
-| `?intro=video` / `?intro=live` | Force the recorded opening flight / the live one (see below); otherwise a weak device gets the recording |
+| `?intro=video` / `?intro=live` | Play the optional recorded / live opening flight |
+| `?intro=auto` | Play the optional flight, using a recording on weaker devices |
 
 ### The same stadium on every device
 
-Every device uses the same layout, seats, lighting and reflections. Distant rounded seats use a lighter shell and omit tiny supports beyond approximately 70 m; close views restore full geometry. Seat IDs, colours and positions remain unchanged. Static construction is batched to reduce draw calls. The page builds the scene in stages behind a loading screen, renders on demand and creates night reflections when Night is first selected.
+Every device uses the same layout, seats and final materials. Distant rounded seats use a lighter shell and omit tiny supports beyond approximately 70 m; close views restore full geometry. Seat IDs, colours and positions remain unchanged. Static construction is batched to reduce draw calls.
 
-Devices that report little memory or few cores (or have data saver on) can play a **recorded opening flight** while the stadium loads: `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight.
+The stadium opens directly at the overview with small texture previews and sky reflections. Seat selection works while the original detail maps load, followed by the local stadium reflections. A small status message shows progress and offers Retry if detail loading fails; the preview remains usable. Final maps reuse the same texture objects. Rendering stays on demand, and reflections are cached for each lighting mode.
+
+For automated screenshots, await `window.__stadium.startup.ready` before capturing final materials. It resolves to false if detail loading fails or the scene is disposed. [Startup measurements](docs/performance/STARTUP.md) explain the initial-view and full-detail timings. Checks are available with `node tools/check-progressive-startup.mjs` and `node tools/profile-startup.mjs --baseline=cecc0fe --runs=3`.
+
+The 12-second opening flight is optional. `?intro=auto` uses a **recorded opening flight** on devices reporting little memory or few cores (or data saver): `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight.
 
 The video files are snapshots and do not update with the model or the README screenshots. Regenerate them separately after changing the stadium or flight:
 

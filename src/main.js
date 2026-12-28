@@ -4,8 +4,8 @@
 // Every device uses the same layout; distant seats use a lighter shell. Runtime optimizations:
 //   · the page shows a loading screen first and builds the stadium in steps, so it never looks frozen
 //   · the picture is drawn only when something changed (camera, colours, buttons), not 60 times a second for nothing
-//   · night reflections are built when you first ask for night
-//   · a weak device plays the opening flight as a recording while the stadium is built (introvideo.js)
+//   · small texture previews make the first view usable before detail and local reflections finish
+//   · the opening flight is opt-in; ?intro=auto uses a recording on weaker devices
 
 import * as THREE from 'three';
 import { Q } from './quality.js';
@@ -49,6 +49,9 @@ async function main() {
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = LIGHTING.day.exposure;
+  // Start the small initial assets before doing CPU/GPU construction work.
+  const initialAssets = Promise.all([loadBranding(), loadSurfaceTextures(renderer)]);
+  initialAssets.catch(() => {}); // rethrow at the awaited loading stage below
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(lin(LIGHTING.day.fog), 210, 1050);
@@ -78,7 +81,7 @@ async function main() {
   await step('Laying out the seats…');
   const L = generateLayout();
   await step('Loading club identity and surface materials…');
-  await Promise.all([loadBranding(), loadSurfaceTextures(renderer)]);
+  const [, surfaceLoader] = await initialAssets;
 
   // structure
   await step('Building the stands…');
@@ -99,6 +102,8 @@ async function main() {
   // Runs before projection for every camera, including ticket photos and cube probes.
   scene.onBeforeRender = (renderer, scene, camera) => updateDetail(camera);
   const paint = makePainter(seatMesh, base);
+  const reflectionColours = [...seatMesh.userData.meshes, sky.chairMesh].map(mesh =>
+    ({ attribute: mesh.instanceColor, base: mesh.instanceColor.array.slice() }));
 
   // Instanced meshes are culled by the bounding sphere of ONE instance at the origin in three r128, so aisles, tunnels,
   // armchairs, trusses, fins … vanished whenever the pitch centre left the view (every close camera). Draw them always.
@@ -113,7 +118,8 @@ async function main() {
       }
     }
   });
-  sky.bakeReflection(renderer); facade.bakeReflection(renderer);
+  // The first frame uses the sky environment. Local reflections are prepared
+  // after the full surface maps arrive, with the stadium already visible.
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
 
   // legend
@@ -159,7 +165,7 @@ async function main() {
     onTogether: n => ctl.together(n),
   });
   ctl = initInteraction({ camera, canvas, L, paint, roof, boards, sky, ui, snapshot,
-    noIntro: !!introVideo });                       // the recording plays instead of the live opening flight
+    noIntro: !!introVideo || !Q.intro });
 
   let forced = true;                                // something outside the controller changed: draw once
   function resize() {
@@ -170,6 +176,10 @@ async function main() {
 
   // ─── day / night (IPA evening visualization: the louvre band glows ЦСКА red) ───────────
   let night = false, lightingTask = null, disposed = false;
+  let detailDownload = Promise.resolve(false), detailTask = null, detailComplete = false, detailState = 'loading';
+  const reflectedModes = new Set();
+  const detailStatus = document.getElementById('detail-status'), detailText = document.getElementById('detail-text');
+  const detailRetry = document.getElementById('detail-retry');
   const nightButton = document.getElementById('night-btn');
   const lightingLoader = document.getElementById('lighting-loader');
   function applyLighting(on) {
@@ -183,8 +193,24 @@ async function main() {
     renderer.toneMappingExposure = preset.exposure;
     roof.group.getObjectByName('Roof LED lens arrays').material.emissiveIntensity = on ? 2.0 : 0.04;
   }
-  async function switchLighting(on) {
-    lightingLoader.hidden = false;
+  function bakeReflection(bake, on) {
+    if (reflectedModes.has(on)) { bake(renderer, on); return; }
+    const restoreRoof = roof.opacity, restoreBoards = boards.visible, restoreLight = sky.lightIntensity;
+    const colours = reflectionColours.map(({ attribute }) => attribute.array.slice());
+    try {
+      // Capture the physical stadium, without selection tints or a hidden roof.
+      roof.setOpacity(1); boards.visible = true; sky.lightIntensity = 0;
+      reflectionColours.forEach(({ attribute, base }) => { attribute.array.set(base); attribute.needsUpdate = true; });
+      bake(renderer, on);
+    } finally {
+      // Restore synchronously before yielding: input may change the view during
+      // the next paint boundary, and must not be overwritten by a stale snapshot.
+      roof.setOpacity(restoreRoof); boards.visible = restoreBoards; sky.lightIntensity = restoreLight;
+      reflectionColours.forEach(({ attribute }, i) => { attribute.array.set(colours[i]); attribute.needsUpdate = true; });
+    }
+  }
+  async function switchLighting(on, background = false) {
+    lightingLoader.hidden = background;
     document.getElementById('lighting-status').textContent = on ? 'Switching to night…' : 'Switching to daylight…';
     nightButton.disabled = true; nightButton.setAttribute('aria-busy', 'true');
     canvas.setAttribute('aria-busy', 'true');
@@ -195,9 +221,12 @@ async function main() {
       if (on && !envNight) { envNight = buildEnv(true); await frame(); }
       if (disposed) return false;
       applyLighting(on);
-      sky.bakeReflection(renderer, on);
-      await frame(); if (disposed) return false;
-      facade.bakeReflection(renderer, on);
+      if (detailComplete) {
+        bakeReflection(sky.bakeReflection, on);
+        await frame(); if (disposed) return false;
+        bakeReflection(facade.bakeReflection, on);
+        reflectedModes.add(on);
+      }
       await frame(); if (disposed) return false;
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
@@ -209,7 +238,12 @@ async function main() {
       console.error('Could not switch stadium lighting', error);
       if (!disposed) {
         // Restore the last completed mode; its environment/reflections are cached.
-        try { applyLighting(night); sky.bakeReflection(renderer, night); facade.bakeReflection(renderer, night); }
+        try {
+          applyLighting(night);
+          if (detailComplete) {
+            bakeReflection(sky.bakeReflection, night); bakeReflection(facade.bakeReflection, night); reflectedModes.add(night);
+          }
+        }
         catch (restoreError) { console.error('Could not restore stadium lighting', restoreError); }
         ui.toast('Could not change the lighting. Please try again.', 5000);
       }
@@ -231,9 +265,46 @@ async function main() {
   }
   const toggleNight = () => setNight(!night);
   nightButton.addEventListener('click', toggleNight);
-  if (/[?&]night=1/.test(location.search)) await setNight(true);
+  if (/[?&]night=1/.test(location.search)) {
+    await step('Preparing the night view…');
+    envNight = buildEnv(true); applyLighting(true); night = true; nightButton.textContent = '☀ Day';
+  }
+
+  function finishDetails() {
+    if (disposed) return Promise.resolve(false);
+    if (detailTask) return detailTask;
+    detailState = 'loading'; detailStatus.hidden = false; detailRetry.hidden = true;
+    detailText.textContent = 'Loading surface detail…';
+    detailDownload = (async () => {
+      // Present the first frame before requesting the full-resolution maps.
+      await frame(); if (disposed) return false;
+      return surfaceLoader.upgrade(() => { forced = true; }, frame);
+    })();
+    detailTask = (async () => {
+      detailComplete = await detailDownload;
+      if (disposed) return false;
+      if (lightingTask) await lightingTask;
+      if (disposed) return false;
+      if (!detailComplete) throw new Error('Surface detail unavailable');
+      if (!reflectedModes.has(night)) {
+        detailText.textContent = 'Finishing lighting…';
+        lightingTask = switchLighting(night, true);
+        if (!await lightingTask) throw new Error('Reflections unavailable');
+      }
+      if (disposed) return false;
+      detailState = 'ready'; detailStatus.hidden = true; return true;
+    })().catch(() => {
+      if (!disposed) {
+        detailState = 'partial'; detailText.textContent = 'Some detail could not load.'; detailRetry.hidden = false;
+      }
+      return false;
+    }).finally(() => { detailTask = null; });
+    return detailTask;
+  }
+  detailRetry.addEventListener('click', finishDetails);
 
   // ─── the loop: draw only when something changed (the picture is identical, the device just rests in between) ─────
+  await step('Drawing the stadium…');
   let last = performance.now(), lastDraw = 0;
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -247,9 +318,10 @@ async function main() {
 
   // for debugging in the console
   function dispose() {
-    if (disposed) return; disposed = true;
+    if (disposed) return; disposed = true; detailState = 'disposed';
     renderer.setAnimationLoop(null); removeEventListener('resize', resize);
     nightButton.removeEventListener('click', toggleNight);
+    detailRetry.removeEventListener('click', finishDetails); detailStatus.hidden = true; surfaceLoader.dispose();
     const geometries = new Set(seatMesh.userData.lodGeometries), materials = new Set(), textures = new Set();
     scene.traverse(object => {
       if (object.geometry) geometries.add(object.geometry);
@@ -264,8 +336,12 @@ async function main() {
   addEventListener('pagehide', event => { if (!event.persisted) dispose(); });
   const lighting = { setNight, get night() { return night; }, get busy() { return !!lightingTask; },
     get ready() { return lightingTask || Promise.resolve(true); } };
-  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, lighting, dispose } });
-  if (bootEl) { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 700); }
+  const startup = { retry: finishDetails, get state() { return detailState; },
+    get ready() { return detailTask || Promise.resolve(detailState === 'ready'); } };
+  ctl.update(0); renderer.render(scene, camera);
+  finishDetails();
+  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, lighting, startup, dispose } });
+  if (bootEl) { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 250); }
   // the recording plays to its end (or until it is skipped), then the live stadium shows through
   if (introVideo) { await introVideo.ended; ctl.markDirty(); await frame(); document.body.classList.remove('intro'); introVideo.finish(); }
 }

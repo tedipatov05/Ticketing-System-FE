@@ -44,7 +44,7 @@ try {
     // Exercise local helper loading/SRI; this does not emulate an old browser.
     { name: 'compatibility-helper', shim: true },
     { name: 'missing-module', missing: '/assets/vendor/three-r128.module.js', expected: /Loading stadium code/, retry: true },
-    { name: 'missing-texture', missing: '/assets/textures/concrete.webp', expected: /Could not load surface texture:.*concrete.webp/ },
+    { name: 'missing-texture', missing: '/assets/textures/preview/concrete.webp', missingAlso: '/assets/textures/concrete.webp', expected: /Could not load surface texture:.*concrete.webp/ },
     { name: 'missing-crest', missing: '/assets/cska-crest.webp', expected: /Could not load club crest:.*cska-crest.webp/ },
     { name: 'no-webgl', context: 'none', expected: /WebGL graphics context/ },
     { name: 'file-url', file: true, expected: /Open the stadium through a local web server/ },
@@ -81,7 +81,8 @@ try {
     page.on('request', request => {
       const url = new URL(request.url());
       requests.push(url.pathname + url.search);
-      if (missing && url.pathname.endsWith(missing)) return request.respond({status:404, body:'Missing test asset'});
+      if ((missing && url.pathname.endsWith(missing)) || (scenario.missingAlso && url.pathname.endsWith(scenario.missingAlso)))
+        return request.respond({status:404, body:'Missing test asset'});
       if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') {
         remote.push(request.url()); if (offline && !scenario.cache) return request.abort('internetdisconnected');
       }

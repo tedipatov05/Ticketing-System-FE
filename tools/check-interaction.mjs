@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, process.argv.includes('--plans') ? 'docs/plans/qa' : process.argv.includes('--materials') ? 'docs/materials/qa' : 'docs/reconstruction/qa');
+const output = process.argv.find(arg => arg.startsWith('--output='))?.slice(9);
+const OUT = output ? path.resolve(ROOT, output) : path.join(ROOT, process.argv.includes('--plans') ? 'docs/plans/qa' : process.argv.includes('--materials') ? 'docs/materials/qa' : 'docs/reconstruction/qa');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
@@ -41,6 +42,7 @@ try {
   assert(await page.evaluate(() => !!window.__stadium), 'Stadium failed to load');
   await page.addStyleTag({ content: '*{transition:none!important;animation:none!important} #boot{display:none!important}' });
   // Advance the existing camera controller explicitly; do not wait for hundreds of GPU frames.
+  await page.evaluate(() => window.__stadium.startup.ready);
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
   const settle = async () => {
     await page.evaluate(async () => {

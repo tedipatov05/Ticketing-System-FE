@@ -11,7 +11,10 @@ Concrete and asphalt are derived from Poly Haven CC0 sources. Authors, download 
 Rebuild from the repository root:
 
     python3 tools/build-material-textures.py
+    python3 tools/build-texture-previews.py
 
 Pillow is required. The tool downloads missing original scans, verifies their checksums and writes the seven runtime maps. Original scans remain in the temporary source directory. Materials, projection scales and relief strengths are editable in [surfaces.js](../../src/surfaces.js).
+
+The preview tool reads those seven maps locally and produces 128 × 128 lossless versions in preview/ (100,884 bytes in total). BOX filtering averages their linear data channels. The first usable frame needs only these small maps; the original full-resolution images replace them on the same GPU textures afterward. Rebuild previews whenever the originals change. A missing preview falls back to the original, and a failed later upgrade retains the preview for retry.
 
 These are appearance models. They are not scans of the actual stadium's materials.

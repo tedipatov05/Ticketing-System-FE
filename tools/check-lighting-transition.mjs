@@ -30,6 +30,7 @@ try {
     await page.goto('http://stadium.test/?intro=0' + (night ? '&night=1' : ''), { waitUntil: 'load' });
     await page.waitForFunction(() => window.__stadium || document.querySelector('#boot.err'), { timeout: 180000 });
     assert(await page.evaluate(() => !!window.__stadium), 'Stadium did not start');
+    assert(await page.evaluate(() => window.__stadium.startup.ready), 'Surface detail did not finish');
     await page.evaluate(() => {
       const S = window.__stadium;
       S.renderer.setAnimationLoop(null);

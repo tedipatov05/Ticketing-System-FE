@@ -44,6 +44,7 @@ for (const v of variants) {
   page.on('pageerror', e => console.error('page error:', e.message));
   await page.goto('http://stadium.test/index.html?intro=live', { waitUntil: 'load' });   // the live opening flight, at the best quality
   await page.waitForFunction(() => window.__stadium, { timeout: 300000 });
+  await page.evaluate(() => window.__stadium.startup.ready);
   // the real top bar stays live above the video, so it is not part of the picture
   await page.addStyleTag({ content: '#bar{display:none!important}' });
   const dur = await page.evaluate(() => { const S = window.__stadium; S.ctl.update = () => {}; return S.ctl.introLength(); });   // we step time ourselves
