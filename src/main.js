@@ -1,7 +1,7 @@
 // ─── MAIN ───────────────────────────────────────────────────────────────────
 // Renderer, scene, all modules, resize and the render loop.
 //
-// The stadium is always drawn in full quality, on every device. What was made lighter without changing a pixel:
+// Every device uses the same layout; distant seats use a lighter shell. Runtime optimizations:
 //   · the page shows a loading screen first and builds the stadium in steps, so it never looks frozen
 //   · the picture is drawn only when something changed (camera, colours, buttons), not 60 times a second for nothing
 //   · night reflections are built when you first ask for night
@@ -16,8 +16,9 @@ import { buildSky, addLights, LIGHTING } from './lighting.js';
 import { buildPitch, buildFacade, buildRoof, buildSkyboxes, buildScoreboard, buildPark, buildConcourseSigns } from './stadium.js';
 import { initInteraction } from './interaction.js';
 import { createUI } from './ticket.js';
-import { lin } from './materials.js';
+import { lin, addRoofOcclusion } from './materials.js';
 import { createIntroVideo } from './introvideo.js';
+import { loadBranding } from './branding.js';
 
 const bootEl = document.getElementById('boot');
 const bootText = t => { const e = bootEl && bootEl.querySelector('.bs'); if (e) bootText.last = e.textContent = t; };
@@ -46,7 +47,7 @@ async function main() {
   renderer.toneMappingExposure = LIGHTING.day.exposure;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(lin(LIGHTING.day.fog), 480, 2100);
+  scene.fog = new THREE.Fog(lin(LIGHTING.day.fog), 210, 1050);
   const daySky = buildSky(), nightSky = buildSky(true);
   nightSky.visible = false;
   scene.add(daySky, nightSky);
@@ -54,6 +55,7 @@ async function main() {
 
   // image-based reflections: the glass, the louvres and the steel mirror a real sky + ground.
   // Built when first needed (night only when you switch to night).
+  const environmentTargets = [];
   const buildEnv = night => {
     const env = new THREE.Scene(), sk = buildSky(night);
     sk.scale.setScalar(0.04); env.add(sk);                                      // fits inside the cube camera's range
@@ -61,6 +63,7 @@ async function main() {
     ground.position.y = -3; env.add(ground);
     const pm = new THREE.PMREMGenerator(renderer), target = pm.fromScene(env, 0.025, 0.1, 200);
     pm.dispose();
+    environmentTargets.push(target);
     env.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     return target.texture;
   };
@@ -70,6 +73,8 @@ async function main() {
   // layout: every seat with its stand, block, row and number
   await step('Laying out the seats…');
   const L = generateLayout();
+  await step('Loading club identity…');
+  await loadBranding();
 
   // structure
   await step('Building the stands…');
@@ -85,8 +90,10 @@ async function main() {
   buildPark(scene);
 
   await step('Placing ' + L.seats.length.toLocaleString() + ' seats…');
-  const { mesh: seatMesh, base } = buildSeatMesh(L);
+  const { mesh: seatMesh, base, updateDetail } = buildSeatMesh(L);
   scene.add(seatMesh);
+  // Runs before projection for every camera, including ticket photos and cube probes.
+  scene.onBeforeRender = (renderer, scene, camera) => updateDetail(camera);
   const paint = makePainter(seatMesh, base);
 
   // Instanced meshes are culled by the bounding sphere of ONE instance at the origin in three r128, so aisles, tunnels,
@@ -98,6 +105,7 @@ async function main() {
       if (!environmentMaterials.has(material)) {
         environmentMaterials.set(material, material.envMapIntensity);
         material.envMapIntensity *= LIGHTING.day.environment; material.dithering = true;
+        addRoofOcclusion(material);
       }
     }
   });
@@ -170,11 +178,13 @@ async function main() {
     facade.bandMat.emissive = lin(on ? 0xd0142e : 0x000000);
     facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
     renderer.toneMappingExposure = preset.exposure;
+    roof.group.getObjectByName('Roof LED lens arrays').material.emissiveIntensity = on ? 2.0 : 0.04;
     sky.bakeReflection(renderer, on);
     renderer.shadowMap.needsUpdate = true; forced = true;
     document.getElementById('night-btn').textContent = on ? '☀ Day' : '☾ Night';
   }
-  document.getElementById('night-btn').addEventListener('click', () => setNight(!night));
+  const toggleNight = () => setNight(!night);
+  document.getElementById('night-btn').addEventListener('click', toggleNight);
   if (/[?&]night=1/.test(location.search)) setNight(true);
 
   // ─── the loop: draw only when something changed (the picture is identical, the device just rests in between) ─────
@@ -189,7 +199,24 @@ async function main() {
   });
 
   // for debugging in the console
-  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky } });
+  let disposed = false;
+  function dispose() {
+    if (disposed) return; disposed = true;
+    renderer.setAnimationLoop(null); removeEventListener('resize', resize);
+    document.getElementById('night-btn').removeEventListener('click', toggleNight);
+    const geometries = new Set(seatMesh.userData.lodGeometries), materials = new Set(), textures = new Set();
+    scene.traverse(object => {
+      if (object.geometry) geometries.add(object.geometry);
+      for (const material of [].concat(object.material || [])) materials.add(material);
+      if (object.shadow?.map) object.shadow.map.dispose();
+    });
+    for (const material of materials) for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    textures.forEach(texture => texture.dispose()); materials.forEach(material => material.dispose());
+    geometries.forEach(geometry => geometry.dispose());
+    sky.dispose(); environmentTargets.forEach(target => target.dispose()); renderer.dispose();
+  }
+  addEventListener('pagehide', event => { if (!event.persisted) dispose(); });
+  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, dispose } });
   if (bootEl) { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 700); }
   // the recording plays to its end (or until it is skipped), then the live stadium shows through
   if (introVideo) { await introVideo.ended; ctl.markDirty(); await frame(); document.body.classList.remove('intro'); introVideo.finish(); }

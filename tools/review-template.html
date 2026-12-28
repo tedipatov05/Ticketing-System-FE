@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSKA Sofia — reconstruction review</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#101416;color:#edf0ef;font:16px/1.55 system-ui,sans-serif}
+  main{max-width:1680px;margin:auto;padding:32px} a{color:#f0b0b2} h1{font-size:clamp(24px,3vw,40px);line-height:1.15;margin:8px 0 16px}
+  .eyebrow{color:#ed969d;font-size:13px;letter-spacing:.08em} .intro{max-width:920px;color:#bbc4c6} .links{display:flex;gap:24px;flex-wrap:wrap}
+  .controls{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin:26px 0 18px;padding:16px;background:#1d2428;border-radius:8px}
+  label{display:flex;align-items:center;gap:12px} select{padding:9px;background:#11171a;color:#fff;border:1px solid #556064;border-radius:4px;font:inherit}
+  input{accent-color:#d52b40;width:220px} .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  figure{margin:0;background:#1d2428;border:1px solid #364044;border-radius:8px;overflow:hidden} figcaption{padding:14px 18px}
+  .image{aspect-ratio:16/9;position:relative;background:#090c0e} .image img{width:100%;height:100%;object-fit:contain;display:block}
+  #after{position:absolute;inset:0} .badge{position:absolute;top:12px;left:12px;background:#111b;color:#fff;padding:3px 9px;font-size:13px}
+  .meta{font-size:13px;color:#acb8bc;overflow-wrap:anywhere} .note{padding:20px;border-left:3px solid #d52b40;margin-top:24px;background:#1d2428}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:20px 0} th,td{text-align:left;padding:9px 14px;border-bottom:1px solid #364044}
+  footer{font-size:13px;color:#acb8bc;padding-top:24px} @media(max-width:900px){main{padding:20px}.grid{grid-template-columns:1fr} label{flex-wrap:wrap}}
+</style>
+<main>
+  <div class="eyebrow">CSKA SOFIA / СТАДИОН „БЪЛГАРСКА АРМИЯ“</div>
+  <h1>Stadium reconstruction review</h1>
+  <p class="intro">Photographs, fixed camera renders and the changes from the starting model. Camera positions are approximate; these images are not calibrated overlays. This is a working ticketing demo awaiting architectural and seating-plan verification.</p>
+  <div class="links"><a href="../../index.html?intro=0">Open the interactive stadium</a><a href="REPORT.md">Technical report</a><a href="REPORT.bg.md">Доклад на български</a><a href="references.json">Reference sources</a></div>
+  <div class="controls"><label>View <select id="view" aria-label="Inspection viewpoint"></select></label><label>Model before / after <input id="blend" type="range" min="0" max="100" value="100"><output id="amount">100% after</output></label><a id="full" target="_blank">Full-resolution render</a></div>
+  <div class="grid">
+    <figure><div class="image"><img id="reference" alt="Reference photograph"><span id="left-label" class="badge">Reference photograph</span></div><figcaption><strong id="source-title"></strong><p id="source" class="meta"></p></figcaption></figure>
+    <figure><div class="image"><img id="before" alt="Model before reconstruction"><img id="after" alt="Refined reconstruction"><span class="badge">Model • fixed camera</span></div><figcaption><strong id="model-title"></strong><p id="camera" class="meta"></p></figcaption></figure>
+  </div>
+  <p id="note" class="note"></p>
+  <table><thead><tr><th>Measure</th><th>Starting model</th><th>Refined model</th></tr></thead><tbody id="metrics"></tbody></table>
+  <footer>Original photograph rights remain with their authors. The Wikimedia exterior photograph is by Biser Todorov (Biso), CC BY-SA 4.0; reference copy resized/recompressed. Other official and user-supplied photographs are reference material, not project-owned artwork. Full provenance is in references.json. The procedural park, rooftop equipment, exact dimensions and capacity remain unverified.</footer>
+</main>
+<script type="application/json" id="data">__REVIEW_DATA__</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent), $=id=>document.getElementById(id);
+const labels={'aerial':'Aerial / roof','exterior':'Main entrance','main-stand':'Sector А / hospitality','opposite-stand':'Sector В / lettering','corner-v-b':'Corner В–Б','corner-g-v':'Corner Г–В','away':'Away enclosure Б6–Б7','hospitality':'Hospitality oblique','pitch':'Pitch level','panorama-g':'Panorama from Г','night':'Night lighting'};
+const notes={aerial:'The aerial reference is a night promotional photograph with an overlay. Compare the single bowl, roof opening and continuous canopy; it cannot establish daylight colours or precise roof-member positions.',exterior:'Compare the central crest, glazed entrance and photographed shop/hospitality labels. The reference is at night; the exact facade opening, bay widths, exterior roads and planting still require drawings.', 'main-stand':'Compare the lower stand, recessed bench bays, two hospitality balconies and upper central enclosure. Counts and dimensions are estimates; preserve the existing seat-selection layout until an official inventory is available.', 'corner-v-b':'Compare the thin grey fascia, translucent panel grid, red secondary roof members, raised corner terrace and portal. Lens and camera placement are approximate; screen graphics show a neutral club slide.', 'corner-g-v':'Compare the roof-to-stand relationship, ЦСКА lettering and low sector division. Folded seats and the established fence geometry remain intact.',away:'Compare the narrow straight bay and wider corner fan, two portals and fence following the seating rake. No capacity or fence-height certification is implied.',hospitality:'Compare the two balconies, recessed glass and seat groups. Glass reflections are cached approximations; the lounge interior is not a measured reconstruction.'};
+for(const v of data.views){const o=document.createElement('option');o.value=v.id;o.textContent=labels[v.id];$('view').append(o)}
+function draw(){
+ const v=data.views.find(v=>v.id===$('view').value), r=data.references.find(r=>r.id===v.reference);
+ $('reference').src=r?r.file:'before/'+v.id+'.jpg';$('left-label').textContent=r?'Reference photograph':'Starting model';
+ $('source-title').textContent=r?(r.author||'Photographic reference'):'No matching photograph saved for this inspection viewpoint';
+ $('source').textContent='';
+ if(r&&r.source.startsWith('http')){const a=document.createElement('a');a.href=r.page||r.source;a.textContent=r.source;a.target='_blank';a.rel='noopener';$('source').append(a)}else $('source').textContent=r?.source||'Use this camera to inspect consistency across the model.';
+ if(r?.license){const a=document.createElement('a');a.href=r.license;a.textContent=' · '+r.rights;$('source').append(a)}
+ $('before').src='before/'+v.id+'.jpg';$('after').src='after/'+v.id+'.jpg';$('full').href=$('after').src;
+ $('model-title').textContent=labels[v.id];$('camera').textContent='Eye ['+v.eye+'] m · target ['+v.target+'] m · vertical FOV '+v.fov+'° · 1920 × 1080';
+ $('note').textContent=notes[v.id]||'Inspection camera without a matched reference. Day/night appearance is an approximate visualization, not a calibrated lighting or sightline study.';
+ const b=data.before.metrics.find(m=>m.id===v.id),a=data.after.metrics.find(m=>m.id===v.id);$('metrics').textContent='';
+ for(const [label,x,y] of [['Draw calls',b.calls,a.calls],['Submitted triangles (approx.)',Math.round(b.triangles),Math.round(a.triangles)],['GPU geometries',b.geometries,a.geometries],['Textures',b.textures,a.textures]]){const row=document.createElement('tr');for(const value of [label,x,y]){const td=document.createElement('td');td.textContent=typeof value==='number'?value.toLocaleString():value;row.append(td)}$('metrics').append(row)}
+}
+function blend(){const value=$('blend').value;$('after').style.clipPath='inset(0 '+(100-value)+'% 0 0)';$('amount').textContent=value+'% after'}
+$('view').addEventListener('change',draw);$('blend').addEventListener('input',blend);draw();blend();
+</script>
+</html>

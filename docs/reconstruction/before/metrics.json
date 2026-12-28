@@ -1,0 +1,129 @@
+{
+  "capturedAt": "2026-12-28T11:34:09.867Z",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "loadedMs": 2157,
+  "model": {
+    "seats": 19640,
+    "blocks": 30,
+    "away": 1421,
+    "hospitalityChairs": 464,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  "metrics": [
+    {
+      "id": "aerial",
+      "calls": 1323,
+      "triangles": 7445635.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 4.1,
+      "synchronizedFrameMaxMs": 45.5
+    },
+    {
+      "id": "exterior",
+      "calls": 1318,
+      "triangles": 7443165.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 2.2,
+      "synchronizedFrameMaxMs": 3
+    },
+    {
+      "id": "main-stand",
+      "calls": 760,
+      "triangles": 7423908.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 1.4,
+      "synchronizedFrameMaxMs": 1.5
+    },
+    {
+      "id": "opposite-stand",
+      "calls": 375,
+      "triangles": 7409054.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 0.8
+    },
+    {
+      "id": "corner-v-b",
+      "calls": 313,
+      "triangles": 7408727.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 1.1
+    },
+    {
+      "id": "corner-g-v",
+      "calls": 343,
+      "triangles": 7407198.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 0.8
+    },
+    {
+      "id": "away",
+      "calls": 344,
+      "triangles": 7410695.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 0.8
+    },
+    {
+      "id": "hospitality",
+      "calls": 845,
+      "triangles": 7416851.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 1.3,
+      "synchronizedFrameMaxMs": 1.6
+    },
+    {
+      "id": "pitch",
+      "calls": 392,
+      "triangles": 7409140.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 0.8
+    },
+    {
+      "id": "panorama-g",
+      "calls": 1079,
+      "triangles": 7423112.666666666,
+      "geometries": 1301,
+      "textures": 92,
+      "programs": 78,
+      "synchronizedFrameMedianMs": 1.8,
+      "synchronizedFrameMaxMs": 1.9
+    },
+    {
+      "id": "night",
+      "calls": 392,
+      "triangles": 7409140.666666666,
+      "geometries": 1302,
+      "textures": 94,
+      "programs": 151,
+      "synchronizedFrameMedianMs": 0.7,
+      "synchronizedFrameMaxMs": 0.9
+    }
+  ],
+  "errors": [],
+  "missing": []
+}

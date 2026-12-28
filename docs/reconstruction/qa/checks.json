@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "malformed": [],
+    "invalid": [],
+    "farCount": 306,
+    "nearCount": 798,
+    "stable": true,
+    "memory": {
+      "geometries": 786,
+      "textures": 92
+    },
+    "after": {
+      "geometries": 786,
+      "textures": 92
+    }
+  },
+  "portrait": {
+    "width": 390,
+    "scroll": 390,
+    "canvas": 390
+  },
+  "errors": []
+}

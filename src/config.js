@@ -1,7 +1,7 @@
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 // The new Стадион „Българска армия" (ЦСКА София, Borisova Gradina, opened 2026, IPA
 // Architects): a football-only, single-tier bowl surrounding the pitch, a continuous
-// roof over every seat, 18,540 capacity in sectors А, Б, В, Г, 20 executive skyboxes,
+// roof over every seat, sectors А, Б, В, Г, 20 modeled executive skyboxes,
 // two corner video boards and a ~400 m LED ribbon. Public sources give no plans, so the
 // sector orientation and facade are assumptions (see STANDS). Built with the method of
 // the Omnya "Full Stadium Blueprint" (tier() recipe, one InstancedMesh, guide cameras).
@@ -37,7 +37,7 @@ export function tier(n, d0, y0, T, r0, r1) {
 }
 
 // ONE tier all the way round (the new stadium has a "single-tier seating bowl").
-export const T1 = tier(29, 0.6, 1.3, 0.80, 0.36, 0.58);   // 29 rows → ≈18.2k with every entrance, press desk and terrace cut out (real: 18,540)
+export const T1 = tier(29, 0.6, 1.3, 0.80, 0.36, 0.58);   // Photo-derived cross-section; generated count is not official capacity.
 export const TIERS = [T1];
 export const TIER_NAME = ['Single tier'];
 
@@ -107,8 +107,13 @@ export const BOWL_DEPTH = Math.max(VIP_LEVELS[1].back, N_BACK) + 1.5;        // 
 export const ROOF_DO = BOWL_DEPTH + 4.5, ROOF_DI = -1;        // outer / inner edge depth
 // The roof floats ROOF_LIFT m above the top of the stands so the LED ribbon (and the results board) have clear air
 // between the stands and the roof steel, like the match photos — the trusses no longer hang down in front of the screens.
-export const ROOF_LIFT = 4.0;
+export const ROOF_LIFT = 1.6; // Photo-fit estimate: closes the excessive gap above the LED ribbon.
 export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF_LIFT;  // outer / inner edge height
+export const ROOF = { clearFraction: 0.38, deckThickness: 0.16, fasciaHeight: 0.7,
+  trussTipDepth: 0.65, trussRootDepth: 2.8, baySpacing: 8.5 };
+export const roofHeight = d => ROOF_YI + (ROOF_YO - ROOF_YI) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI);
+export const roofBottomChord = d => roofHeight(d) - 0.34 -
+  (ROOF.trussTipDepth + (ROOF.trussRootDepth - ROOF.trussTipDepth) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI));
 
 // Away photo: a short straight bay beside Б, opening out into the large corner fan.
 // Its two bookable blocks and its physical enclosure use the same boundary.

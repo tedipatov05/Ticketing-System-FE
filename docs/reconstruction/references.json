@@ -1,0 +1,73 @@
+[
+  {
+    "id": "corner-v-b",
+    "file": "references/corner-v-b.jpg",
+    "source": "User supplied photograph; photographer/date not established",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset."
+  },
+  {
+    "id": "corner-g-v",
+    "file": "references/corner-g-v.jpg",
+    "source": "User supplied photograph; photographer/date not established",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset."
+  },
+  {
+    "id": "main-stand",
+    "file": "references/main-stand.jpg",
+    "source": "User supplied photograph; photographer/date not established",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset."
+  },
+  {
+    "id": "hospitality",
+    "file": "references/hospitality.jpg",
+    "source": "User supplied photograph; photographer/date not established",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset."
+  },
+  {
+    "id": "away",
+    "file": "references/away.jpg",
+    "source": "User supplied photograph; photographer/date not established",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset."
+  },
+  {
+    "id": "roof-aerial",
+    "file": "references/roof-aerial.jpg",
+    "source": "https://balgarskaarmiya.com/assets/19d63345-a816-4321-b64c-0c01dbe3be4a/large",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset.",
+    "description": "Official UEFA Category 4 announcement; night aerial with promotional text overlay. Use for structure, not daylight colour.",
+    "page": "https://balgarskaarmiya.com/news/posts/stadion-bulgarska-armiya-oficialno-poluchi-naj-visokata-kategoriya-na-uefa"
+  },
+  {
+    "id": "main-exterior",
+    "file": "references/main-exterior.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:New_Bulgarian_Army_Stadium_31-10-2026.jpg",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "CC BY-SA 4.0; resized/recompressed reference copy",
+    "author": "Biser Todorov (Biso)",
+    "date": "2026-10-31",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "crest-exterior",
+    "file": "references/crest-exterior.jpg",
+    "source": "https://balgarskaarmiya.com/assets/16c619c0-5c95-49c7-8db0-3bedfef5cd21/large",
+    "accessed": "2026-12-28",
+    "classification": "photograph",
+    "rights": "Original rights retained; reference copy for design review, not a project-owned asset.",
+    "description": "Hospitality staff photograph; use only the visible crest, facade colour and glazing.",
+    "page": "https://balgarskaarmiya.com/stadium/hospitality"
+  }
+]

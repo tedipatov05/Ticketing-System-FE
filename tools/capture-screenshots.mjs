@@ -24,12 +24,13 @@ try {
   await page.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1 });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && /THREE\.WebGL|shader/i.test(message.text())) errors.push(message.text());
+    if (message.type() === 'error') errors.push(message.text());
   });
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
     if (url.host !== 'stadium.test') return request.continue();
+    if (url.pathname === '/favicon.ico') return request.respond({ status: 204 });
     const file = path.resolve(ROOT, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
       return request.respond({ status: 404, body: '' });
@@ -134,9 +135,14 @@ try {
   await page.waitForSelector('#order.on');
   assert.equal(await page.$$eval('#order .oc', nodes => nodes.length), 3);
   await capture('09-order');
-  await click('#order [data-a="back"]');
-  await click('#cart [data-a="clear"]');
-  await click('#crumbs [data-l="stadium"]');
+  const bookedBefore = await page.evaluate(() => ({ regular: window.__stadium.L.seats.filter(s => s.sold).length, vip: window.__stadium.sky.chairs.filter(s => s.taken).length }));
+  await click('#order [data-a="ok"]');
+  await page.waitForSelector('#order.done');
+  const bookedAfter = await page.evaluate(() => ({ regular: window.__stadium.L.seats.filter(s => s.sold).length, vip: window.__stadium.sky.chairs.filter(s => s.taken).length }));
+  assert.equal(bookedAfter.regular - bookedBefore.regular, 3, 'Order did not reserve its seats');
+  assert.equal(bookedAfter.vip - bookedBefore.vip, 1, 'Order did not reserve its VIP chair');
+  await page.waitForFunction(() => !document.querySelector('#order').classList.contains('on'));
+  await settle();
 
   // Exercise both resized away blocks through the real picker, including the corner fan.
   await page.evaluate(async () => {
@@ -189,7 +195,7 @@ try {
     console.log('Captured ' + view.name);
   }
   assert.deepEqual(errors, [], 'Browser errors');
-  console.log('17 screenshots refreshed; day/night restoration, regular and away seat selection, VIP upgrade and order summary checked.');
+  console.log('17 screenshots refreshed; day/night restoration, regular and away seat selection, VIP upgrade and confirmed demo order checked.');
 } finally {
   await browser.close();
 }

@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { views } from './reconstruction-views.mjs';
+const tools = path.dirname(fileURLToPath(import.meta.url));
+const output = path.resolve(tools, '../docs/reconstruction');
+const read = file => JSON.parse(fs.readFileSync(path.join(output, file), 'utf8'));
+const data = { views, references: read('references.json'), before: read('before/metrics.json'), after: read('after/metrics.json') };
+const html = fs.readFileSync(path.join(tools, 'review-template.html'), 'utf8').replace('__REVIEW_DATA__', JSON.stringify(data).replaceAll('<', '\u003c'));
+fs.writeFileSync(path.join(output, 'index.html'), html);
+console.log('Built self-contained review page (local images; no CDN needed).');

@@ -4,6 +4,8 @@ An interactive 3D seat picker for **Стадион „Българска арм�
 
 It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
 
+**Reconstruction review:** [photo / before / after viewer](docs/reconstruction/index.html) · [technical report](docs/reconstruction/REPORT.md) · [доклад на български](docs/reconstruction/REPORT.bg.md). The review contains 11 fixed camera views, source photographs, rendering measurements and dimensions that still need club verification. This is a photo-based demo, not a certified digital twin.
+
 ![Overview](docs/screenshots/01-overview.jpg)
 
 ## Features
@@ -12,7 +14,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and curved returns beside А. The away section has a narrow straight bay in Б6 and a broad corner fan in Б7, each with an entrance. Г and Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
 - **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and an away perimeter fence that follows the terraces at about 2.4 m above the local floor, with slimmer posts and a 1.8 m rear guard. Б6–Б7 contain 1,421 seats in this demo layout; this is not an official capacity.
 - **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks and recessed catering windows. Above them, the lower VIP balcony has two stepped seat rows and the upper balcony has one, with dark glazing, pale slab edges and a central enclosure.
-- **Match displays and surroundings:** two suspended scoreboards, an LED ribbon around sectors Б, В and Г, the roof, louvre facade and the surrounding park. Sector А has plain balcony fascias.
+- **Roof, displays and surroundings:** revised canopy profile, one translucent panel layer with glazing bars, corrugated outer panels and red secondary steel. Suspended displays and the ribbon use official club identity; no fictional match result is shown. The entrance uses photographed shop/hospitality labels. Sector А has plain balcony fascias. Instanced foliage surrounds the stadium; park layout remains approximate.
 - **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.
 - **Whole block in view:** the block camera backs off until every seat of the block is on screen. The hanging video boards are hidden while you choose, so they never cover the seats.
 - **Several seats in one order:** pick up to 6.
@@ -22,7 +24,7 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 - **View from your seat:** every sector, including Г, has seats available to explore in the demo. Select a seat, open it from "Your seats", then click "Sit here" on its ticket to look around from that position.
 - **VIP skybox upgrade:** choose a padded red armchair with a crest headrest, lumbar cushion and upholstered armrests in one of 20 skyboxes on two hospitality floors. The balconies have clear glass with pale lower panels and lounge windows that reflect the stadium. Mix regular and VIP seats in one order.
 - **Order summary:** one sheet with a card per ticket and the total. After you confirm, the seats become taken.
-- **Day / night mode:** a smooth hazy sky and a small sun aligned with the shadows, softer daylight, textured turf with subtle mowing stripes, satin red seats and mottled concrete. At night, four roof floodlight banks illuminate the bowl and the louvre facade glows ЦСКА red. Goal nets use open woven mesh.
+- **Day / night mode:** a smooth hazy sky and a small sun aligned with the shadows, softer daylight, textured turf with subtle mowing stripes, satin red seats and mottled concrete. At night, four roof floodlight banks illuminate the bowl and the louvre facade glows ЦСКА red. Goal nets use open woven mesh. Roof-opening occlusion reduces indirect sky light beneath the canopy; floodlight housings have LED lens arrays.
 
 ## Screenshots
 
@@ -62,7 +64,7 @@ The gallery is captured from the current app. Booking screenshots use generated 
 
 ### Refresh the gallery
 
-The capture script uses Chrome and the real booking controls to regenerate all 17 images. It also checks day/night lighting restoration, shader errors, selecting three adjacent seats, upgrading one to VIP, opening the order summary and selecting seats in both away blocks.
+The capture script uses Chrome and the real booking controls to regenerate all 17 images. It also checks day/night lighting restoration, shader errors, selecting three adjacent seats, upgrading one to VIP, confirming a demo order and selecting seats in both away blocks.
 
 ```bash
 cd tools
@@ -73,6 +75,16 @@ npm run screenshots -- --software
 ```
 
 Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for a different location. The script serves local files through browser request interception; no separate HTTP server is needed. An internet connection is required for three.js.
+
+### Reproduce the reconstruction review
+
+    npm ci --prefix tools
+    node tools/check-reconstruction.mjs
+    node tools/check-interaction.mjs
+    node tools/capture-reconstruction.mjs
+    node tools/build-review.mjs
+
+The [report](docs/reconstruction/REPORT.md) documents rendering measurements and remaining inaccuracies. The regression check compares with commit 83ec75e, which must be present in the checkout.
 
 ## Getting started
 
@@ -97,7 +109,7 @@ Then open <http://localhost:8000>.
 
 ### The same stadium on every device
 
-Every device uses the same stadium geometry, seats, trees, lighting and reflections. The page builds the scene in stages behind a loading screen, renders on demand and creates night reflections when Night is first selected.
+Every device uses the same layout, seats, lighting and reflections. Distant rounded seats use a lighter shell and omit tiny supports beyond approximately 70 m; close views restore full geometry. Seat IDs, colours and positions remain unchanged. Static construction is batched to reduce draw calls. The page builds the scene in stages behind a loading screen, renders on demand and creates night reflections when Night is first selected.
 
 Devices that report little memory or few cores (or have data saver on) can play a **recorded opening flight** while the stadium loads: `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight.
 
@@ -138,17 +150,20 @@ src/
   stadium.js        pitch, facade, roof, skyboxes, video boards, signs
   park.js           Borisova Gradina: trees, roads, plaza
   lighting.js       sky atmosphere, sun direction, day/night presets and roof floodlights
-  materials.js      shared material helpers
+  materials.js      PBR helpers, concrete grain and roof-opening occlusion
+  branding.js       official crest loading and shared display textures
+  scene-utils.js    batching of static, non-pickable construction
   interaction.js    the state machine: stand → block → seat → VIP, cart and booking
   ticket.js         UI: tooltip, breadcrumb, ticket, cart panel, order sheet
 assets/             official CSKA crest and recorded opening flight for weak devices
-tools/              capture-screenshots.mjs and record-intro.mjs; development tools only
+tools/              captures, review generation, intro recording and regression checks
 docs/screenshots/   images used in this README
+docs/reconstruction/ references, comparisons, audit, reports and QA results
 ```
 
 `layout.js` imports nothing from three.js, so the seat layout and the picking maths can run in plain Node for tests.
 
-The header uses the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
+The header and 3D stadium use the club crest from [CSKA Sofia’s official website](https://cska.bg/assets/9cb6bc8e-7a8b-4ce0-99c8-da799242eb8f/small), stored locally as `assets/cska-crest.webp`.
 
 Lighting and material references include the [official stadium website](https://balgarskaarmiya.com/), its [UEFA category announcement photograph](https://balgarskaarmiya.com/news/posts/stadion-bulgarska-armiya-oficialno-poluchi-naj-visokata-kategoriya-na-uefa), and the [October 2026 stadium photographs on Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Balgarska_Armiya_Stadium), alongside the supplied seating references.
 
@@ -160,6 +175,7 @@ Most things you would want to change are in [`src/config.js`](src/config.js):
 - the stands, their gates, entrances and block counts
 - which stands and blocks are sold out, and the share of randomly taken seats
 - the seat colours and the highlight colour
+- ROOF, roofHeight and roofBottomChord for the canopy and screen supports
 - `HOME_FENCE` for the Г–В fence height and clearance, and `WRAPS` for the corners beside А
 - `DUGOUT` and `PLAYER_TUNNEL` for the reserve benches and central player passage
 
@@ -168,8 +184,8 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 ## Notes and limitations
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
-- **Unofficial model:** the stadium is modelled from public photos and press renders. It is an approximation, not an official plan.
-- **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, but the interactive stadium still uses full geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the `es-module-shims` CDN fallback; WebGL and network access for three.js are still required.
+- **Unofficial model:** dimensions, seating inventory, facade, roof engineering and site layout require club drawings. Sources and confidence limits are recorded in the [reconstruction report](docs/reconstruction/REPORT.md).
+- **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the `es-module-shims` CDN fallback; WebGL and network access for three.js are still required.
 
 ## Tech
 

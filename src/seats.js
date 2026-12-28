@@ -85,11 +85,11 @@ function facing(out, a, b, c, d, dir, shade = 1) {
 }
 const PX = V3(1, 0, 0), NX_ = V3(-1, 0, 0), PY = V3(0, 1, 0), PZ = V3(0, 0, 1), NZ = V3(0, 0, -1);
 
-function shellGeometry() {
+function shellGeometry(detailed = true) {
   const tris = [];
   // The frontal reference shows a low, broad back with rounded shoulders, not a tall tapered bucket.
   // Extra samples at the rim keep the silhouette round without adding subdivisions to the seat supports.
-  const NU = 8, NV = 5, TJ = [0, 0.18, 0.46, 0.75, 0.92, 1];
+  const NU = detailed ? 8 : 4, TJ = detailed ? [0, 0.18, 0.46, 0.75, 0.92, 1] : [0, 0.46, 0.85, 1], NV = TJ.length - 1;
   const front = (i, j) => {
     const a = i / NU * 2 - 1, t = TJ[j];
     const hw = 0.18 + 0.05 * Math.sin(t * Math.PI / 2);                              // broad 0.36 m waist → 0.46 m shoulders
@@ -118,7 +118,7 @@ function shellGeometry() {
   }
 
   // Rounded, dished pan; the front corners tuck in below the broad back.
-  const th = 0.035, PN = 4;
+  const th = 0.035, PN = detailed ? 4 : 2;
   const panPt = (i, j) => {                                // i across 0..PN, j rear→front 0..PN
     const a = i / PN * 2 - 1, t = j / PN;
     const hw = 0.205 - 0.025 * t ** 4;
@@ -194,7 +194,8 @@ export function buildSeatMesh(L) {
     list.forEach((s, k) => m.instanceColor.array.set(base.subarray(s.i * 3, s.i * 3 + 3), k * 3));
     return m;
   };
-  const shell = make(shellGeometry(), shellMat, lists[0], true);
+  const detailed = shellGeometry(), distant = shellGeometry(false);
+  const shell = make(detailed, shellMat, lists[0], true);
   shell.name = 'Rounded spectator seats';
   const classicMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
   const homeAway = make(classicSeatGeometry(), classicMat, lists[1], true);
@@ -207,7 +208,23 @@ export function buildSeatMesh(L) {
   post.instanceMatrix = shell.instanceMatrix;
   grp.add(shell, post, homeAway);
   grp.userData = { meshes: [shell, homeAway], part, local };
-  return { mesh: grp, base };
+  const bounds = L.blocks.map(block => {
+    const box = new THREE.Box3();
+    for (const i of block.seats) { const seat = seats[i]; box.expandByPoint(new THREE.Vector3(seat.x, seat.y + 0.5, seat.z)); }
+    return box;
+  });
+  let near = true;
+  const cameraPosition = new THREE.Vector3();
+  const updateDetail = camera => {
+    camera.getWorldPosition(cameraPosition);
+    const distance = Math.min(...bounds.map(box => box.distanceToPoint(cameraPosition)));
+    // Hysteresis avoids flicker while orbiting at the transition distance.
+    near = distance < (near ? 75 : 65);
+    shell.geometry = near ? detailed : distant;
+    post.visible = near;
+  };
+  grp.userData.lodGeometries = [detailed, distant];
+  return { mesh: grp, base, updateDetail };
 }
 
 // ─── COLOUR LAYERS ──────────────────────────────────────────────────────────

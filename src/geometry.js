@@ -787,10 +787,10 @@ function buildCatering() {
 
 // ─── PRESS TRIBUNE (А3–А4, rows 5–14 of the zone in config) ──────────────────────────
 // A long red desk on every other row with the press seats tucked under its back edge (close-up photo),
-// a modesty panel to the tread, a laptop + a little lamp per two places, a "ПРЕСА · PRESS" sign.
+// a modesty panel to the tread. Portable equipment is not part of the reconstruction.
 function buildPressDesks(L) {
   const grp = new THREE.Group(), M = new THREE.Matrix4(), rows = T1.rows;
-  const tops = [], panels = [], laptops = [], screens = [], lamps = [];
+  const tops = [], panels = [];
   const byRow = {};
   for (const s of L.seats) if (s.press) (byRow[s.ri] ??= []).push(s);
   for (const [riS, list] of Object.entries(byRow)) {
@@ -805,12 +805,6 @@ function buildPressDesks(L) {
       const dTop0 = f.d + 0.3, dTop1 = r.d + 0.3, yTop = r.y + 0.74;
       tops.push([uc, (dTop0 + dTop1) / 2, yTop, w, 0.06, dTop1 - dTop0]);
       panels.push([uc, dTop0 + 0.02, (f.y + yTop) / 2, w, yTop - f.y, 0.05]);
-      for (let k = 0; k + 1 < run.length; k += 2) {
-        const u = run[k].u;
-        laptops.push([u, dTop1 - 0.45, yTop + 0.04, 0.36, 0.02, 0.26]);
-        screens.push([u, dTop1 - 0.6, yTop + 0.16, 0.36, 0.24, 0.02]);
-        if (k % 4 === 0 && run[k + 1]) lamps.push([run[k + 1].u, dTop0 + 0.12, yTop + 0.12, 0.08, 0.22, 0.08]);
-      }
     }
   }
   // the sign on the front wall below the press zone
@@ -826,9 +820,6 @@ function buildPressDesks(L) {
   const mk = (list, mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length); list.forEach((a, i) => placeBox(m, i, ...a, M)); m.instanceMatrix.needsUpdate = true; m.castShadow = true; grp.add(m); };
   mk(tops, std(0xc8102e, 0.45));                                    // red worktops (ЦСКА red)
   mk(panels, std(0xa50d26, 0.6));                                   // red modesty panels, a shade darker
-  mk(laptops, std(0x2a2c30, 0.4, 0.5));                             // laptop bases
-  mk(screens, new THREE.MeshBasicMaterial({ color: lin(0x8fb4d6) })); // lit laptop screens
-  mk(lamps, std(0x1b1c1f, 0.5, 0.4));                               // desk lamps / microphones
   return grp;
 }
 
