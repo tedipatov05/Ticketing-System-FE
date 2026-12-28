@@ -18,6 +18,17 @@
   #bar .sb{font-size:10px;color:#ffd0d4;letter-spacing:2px;text-transform:uppercase}
   #night-btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid #ffffff55;border-radius:8px;background:#00000033;color:#fff;font:700 12px/1 system-ui;cursor:pointer}
   #night-btn:hover{background:#00000055}
+  #night-btn:disabled{cursor:wait;opacity:.7}
+  #lighting-loader{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:#080c1266;cursor:wait;text-align:center}
+  #lighting-loader[hidden]{display:none}
+  #lighting-loader .loading-card{display:flex;flex-direction:column;align-items:center;gap:12px;
+    max-width:100%;padding:26px 32px;border:1px solid #ffffff22;border-radius:16px;background:#141821f5;box-shadow:0 14px 48px #0006}
+  #lighting-loader .sp{width:32px;height:32px;border:3px solid #ffffff25;border-top-color:#e3344d;
+    border-radius:50%;animation:bsp .85s linear infinite;will-change:transform}
+  #lighting-status{font-size:16px;font-weight:700}
+  #lighting-loader p{font-size:13px;color:#b9c1cd}
+  @media(prefers-reduced-motion:reduce){#lighting-loader .sp{animation:none}}
 
   /* legend */
   #leg{position:fixed;top:62px;left:14px;display:flex;gap:9px;flex-wrap:wrap;z-index:20;
@@ -232,6 +243,9 @@
 </head>
 <body>
 <div id="boot"><div class="bt">ЦСКА</div><i class="sp"></i><div class="bs">Loading the stadium…</div><div class="bt2"></div></div>
+<div id="lighting-loader" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <div class="loading-card"><i class="sp" aria-hidden="true"></i><div id="lighting-status">Updating the lighting…</div><p>Preparing your stadium view.</p></div>
+</div>
 <canvas id="c"></canvas>
 
 <div id="bar">
@@ -303,22 +317,22 @@
 {
   "imports": {
     "three": "./assets/vendor/three-r128.module.js",
-    "./src/branding.js": "./src/branding.js?v=03128c5caa102805",
-    "./src/config.js": "./src/config.js?v=03128c5caa102805",
-    "./src/geometry.js": "./src/geometry.js?v=03128c5caa102805",
-    "./src/interaction.js": "./src/interaction.js?v=03128c5caa102805",
-    "./src/introvideo.js": "./src/introvideo.js?v=03128c5caa102805",
-    "./src/layout.js": "./src/layout.js?v=03128c5caa102805",
-    "./src/lighting.js": "./src/lighting.js?v=03128c5caa102805",
-    "./src/main.js": "./src/main.js?v=03128c5caa102805",
-    "./src/materials.js": "./src/materials.js?v=03128c5caa102805",
-    "./src/park.js": "./src/park.js?v=03128c5caa102805",
-    "./src/quality.js": "./src/quality.js?v=03128c5caa102805",
-    "./src/scene-utils.js": "./src/scene-utils.js?v=03128c5caa102805",
-    "./src/seats.js": "./src/seats.js?v=03128c5caa102805",
-    "./src/stadium.js": "./src/stadium.js?v=03128c5caa102805",
-    "./src/surfaces.js": "./src/surfaces.js?v=03128c5caa102805",
-    "./src/ticket.js": "./src/ticket.js?v=03128c5caa102805"
+    "./src/branding.js": "./src/branding.js?v=f502a4d2a5e2a172",
+    "./src/config.js": "./src/config.js?v=f502a4d2a5e2a172",
+    "./src/geometry.js": "./src/geometry.js?v=f502a4d2a5e2a172",
+    "./src/interaction.js": "./src/interaction.js?v=f502a4d2a5e2a172",
+    "./src/introvideo.js": "./src/introvideo.js?v=f502a4d2a5e2a172",
+    "./src/layout.js": "./src/layout.js?v=f502a4d2a5e2a172",
+    "./src/lighting.js": "./src/lighting.js?v=f502a4d2a5e2a172",
+    "./src/main.js": "./src/main.js?v=f502a4d2a5e2a172",
+    "./src/materials.js": "./src/materials.js?v=f502a4d2a5e2a172",
+    "./src/park.js": "./src/park.js?v=f502a4d2a5e2a172",
+    "./src/quality.js": "./src/quality.js?v=f502a4d2a5e2a172",
+    "./src/scene-utils.js": "./src/scene-utils.js?v=f502a4d2a5e2a172",
+    "./src/seats.js": "./src/seats.js?v=f502a4d2a5e2a172",
+    "./src/stadium.js": "./src/stadium.js?v=f502a4d2a5e2a172",
+    "./src/surfaces.js": "./src/surfaces.js?v=f502a4d2a5e2a172",
+    "./src/ticket.js": "./src/ticket.js?v=f502a4d2a5e2a172"
   }
 }
 </script>

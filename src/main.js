@@ -169,11 +169,11 @@ async function main() {
   addEventListener('resize', resize); resize();
 
   // ─── day / night (IPA evening visualization: the louvre band glows ЦСКА red) ───────────
-  let night = false;
-  function setNight(on) {
-    night = on;
+  let night = false, lightingTask = null, disposed = false;
+  const nightButton = document.getElementById('night-btn');
+  const lightingLoader = document.getElementById('lighting-loader');
+  function applyLighting(on) {
     daySky.visible = !on; nightSky.visible = on;
-    if (on && !envNight) envNight = buildEnv(true);
     scene.environment = on ? envNight : envDay;
     const preset = LIGHTING[on ? 'night' : 'day'];
     scene.fog.color.copy(lin(preset.fog));
@@ -183,18 +183,62 @@ async function main() {
     facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
     renderer.toneMappingExposure = preset.exposure;
     roof.group.getObjectByName('Roof LED lens arrays').material.emissiveIntensity = on ? 2.0 : 0.04;
-    sky.bakeReflection(renderer, on); facade.bakeReflection(renderer, on);
-    renderer.shadowMap.needsUpdate = true; forced = true;
-    document.getElementById('night-btn').textContent = on ? '☀ Day' : '☾ Night';
+  }
+  async function switchLighting(on) {
+    lightingLoader.hidden = false;
+    document.getElementById('lighting-status').textContent = on ? 'Switching to night…' : 'Switching to daylight…';
+    nightButton.disabled = true; nightButton.setAttribute('aria-busy', 'true');
+    canvas.setAttribute('aria-busy', 'true');
+    try {
+      // Paint the loader before submitting expensive GPU work. Yield between
+      // the cached reflection passes, and suppress ordinary renders until ready.
+      await frame(); if (disposed) return false;
+      if (on && !envNight) { envNight = buildEnv(true); await frame(); }
+      if (disposed) return false;
+      applyLighting(on);
+      sky.bakeReflection(renderer, on);
+      await frame(); if (disposed) return false;
+      facade.bakeReflection(renderer, on);
+      await frame(); if (disposed) return false;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      // Keep feedback visible through presentation of the first updated view.
+      await frame(); if (disposed) return false;
+      night = on;
+      return true;
+    } catch (error) {
+      console.error('Could not switch stadium lighting', error);
+      if (!disposed) {
+        // Restore the last completed mode; its environment/reflections are cached.
+        try { applyLighting(night); sky.bakeReflection(renderer, night); facade.bakeReflection(renderer, night); }
+        catch (restoreError) { console.error('Could not restore stadium lighting', restoreError); }
+        ui.toast('Could not change the lighting. Please try again.', 5000);
+      }
+      return false;
+    } finally {
+      lightingLoader.hidden = true; nightButton.disabled = disposed;
+      nightButton.removeAttribute('aria-busy'); canvas.removeAttribute('aria-busy');
+      nightButton.textContent = night ? '☀ Day' : '☾ Night';
+      lightingTask = null;
+      if (!disposed) { renderer.shadowMap.needsUpdate = true; forced = true; }
+    }
+  }
+  function setNight(on) {
+    if (disposed) return Promise.resolve(false);
+    if (lightingTask) return lightingTask; // ignore repeat clicks while the switch is in flight
+    if (on === night) return Promise.resolve(true);
+    lightingTask = switchLighting(on);
+    return lightingTask;
   }
   const toggleNight = () => setNight(!night);
-  document.getElementById('night-btn').addEventListener('click', toggleNight);
-  if (/[?&]night=1/.test(location.search)) setNight(true);
+  nightButton.addEventListener('click', toggleNight);
+  if (/[?&]night=1/.test(location.search)) await setNight(true);
 
   // ─── the loop: draw only when something changed (the picture is identical, the device just rests in between) ─────
   let last = performance.now(), lastDraw = 0;
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (lightingTask) return;
     ctl.update(dt);
     if (!(ctl.takeDirty() || forced || now - lastDraw > 1000)) return;           // nothing new (and a refresh once a second as a safety net)
     forced = false; lastDraw = now;
@@ -203,11 +247,10 @@ async function main() {
   });
 
   // for debugging in the console
-  let disposed = false;
   function dispose() {
     if (disposed) return; disposed = true;
     renderer.setAnimationLoop(null); removeEventListener('resize', resize);
-    document.getElementById('night-btn').removeEventListener('click', toggleNight);
+    nightButton.removeEventListener('click', toggleNight);
     const geometries = new Set(seatMesh.userData.lodGeometries), materials = new Set(), textures = new Set();
     scene.traverse(object => {
       if (object.geometry) geometries.add(object.geometry);
@@ -220,7 +263,9 @@ async function main() {
     sky.dispose(); facade.dispose(); disposeSurfaceTextures(); environmentTargets.forEach(target => target.dispose()); renderer.dispose();
   }
   addEventListener('pagehide', event => { if (!event.persisted) dispose(); });
-  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, dispose } });
+  const lighting = { setNight, get night() { return night; }, get busy() { return !!lightingTask; },
+    get ready() { return lightingTask || Promise.resolve(true); } };
+  Object.assign(window, { __stadium: { L, scene, camera, renderer, ctl, roof, boards, sky, lighting, dispose } });
   if (bootEl) { bootEl.classList.add('done'); setTimeout(() => bootEl.remove(), 700); }
   // the recording plays to its end (or until it is skipped), then the live stadium shows through
   if (introVideo) { await introVideo.ended; ctl.markDirty(); await frame(); document.body.classList.remove('intro'); introVideo.finish(); }

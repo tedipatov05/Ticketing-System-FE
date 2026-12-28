@@ -47,7 +47,7 @@ try {
   for (const view of views) {
     const result = await page.evaluate(async v => {
       const S = window.__stadium;
-      if (!!v.night !== !!S._reviewNight) { document.querySelector('#night-btn').click(); S._reviewNight = !!v.night; }
+      await S.lighting.setNight(!!v.night);
       S.roof.setOpacity(v.roof); S.boards.visible = true;
       S.camera.position.set(...v.eye); S.camera.lookAt(...v.target); S.camera.fov = v.fov;
       S.camera.updateProjectionMatrix(); S.camera.updateMatrixWorld(true); S.scene.updateMatrixWorld(true);

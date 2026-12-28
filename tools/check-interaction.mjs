@@ -45,6 +45,7 @@ try {
   const settle = async () => {
     await page.evaluate(async () => {
       const S = window.__stadium;
+      await S.lighting.ready;
       for (let i = 0; i < 160; i++) { S.ctl.update(0.1); await Promise.resolve(); }
       if (S.ctl.busy()) throw Error('Camera did not settle');
       S.scene.updateMatrixWorld(true); S.renderer.shadowMap.needsUpdate = true; S.renderer.render(S.scene, S.camera);
@@ -123,10 +124,10 @@ try {
     const nearCount = mesh.geometry.attributes.position.count;
     const stable = originalColours.every((v, i) => v === mesh.instanceColor.array[i]) && ids.every((v, i) => v === mesh.instanceMatrix.array[i]);
     // Warm both cached environments, then ensure repeated switches add no GPU resources.
-    document.querySelector('#night-btn').click(); document.querySelector('#night-btn').click();
+    await S.lighting.setNight(true); await S.lighting.setNight(false);
     S.renderer.render(S.scene, S.camera);
     const memory = {...S.renderer.info.memory};
-    for (let i=0; i<6; i++) document.querySelector('#night-btn').click();
+    for (let i=0; i<6; i++) await S.lighting.setNight(!S.lighting.night);
     S.renderer.render(S.scene, S.camera);
     return { malformed, invalid, farCount, nearCount, stable, memory, after: {...S.renderer.info.memory} };
   });

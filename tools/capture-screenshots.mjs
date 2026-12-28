@@ -46,6 +46,7 @@ try {
   const settle = async () => {
     await page.evaluate(async () => {
       const S = window.__stadium;
+      await S.lighting.ready;
       for (let i = 0; i < 160; i++) { S.ctl.update(0.1); await Promise.resolve(); }
       if (S.ctl.busy()) throw Error('Camera did not settle');
       S.scene.updateMatrixWorld(true); S.renderer.shadowMap.needsUpdate = true; S.renderer.render(S.scene, S.camera);
@@ -185,9 +186,9 @@ try {
     { name: '16-daylight-pitch', eye: [67,9,0], target: [0,6,0], fov: 66 },
     { name: '17-night-pitch', eye: [67,9,0], target: [0,6,0], fov: 66, night: true },
   ]) {
-    await page.evaluate(view => {
+    await page.evaluate(async view => {
       const S = window.__stadium; S.roof.setOpacity(1); S.boards.visible = true;
-      if (view.night) document.querySelector('#night-btn').click();
+      await S.lighting.setNight(!!view.night);
       S.camera.position.set(...view.eye); S.camera.lookAt(...view.target); S.camera.fov = view.fov; S.camera.updateProjectionMatrix();
       S.renderer.shadowMap.needsUpdate = true; S.renderer.render(S.scene, S.camera);
     }, view);

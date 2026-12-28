@@ -33,9 +33,9 @@ export async function validateMaterialRender(page, out) {
     return { before: signature(parent), after: signature(window.__stadium.scene.getObjectByName('Park context — approximate layout')) };
   }, baselinePark);
   assert.deepEqual(park.after, park.before, 'Changing surface maps must not change park geometry or placements');
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const S = window.__stadium, pitch = S.scene.getObjectByName('Playing surface');
-    if (S._reviewNight) { document.querySelector('#night-btn').click(); S._reviewNight = false; }
+    await S.lighting.setNight(false);
     const visibility = S.scene.children.map(object => [object, object.visible]);
     S.scene.children.forEach(object => { object.visible = object === pitch || object.isLight; });
     S.camera.position.set(0, 85, .001); S.camera.lookAt(0, 0, 0); S.camera.fov = 60;
