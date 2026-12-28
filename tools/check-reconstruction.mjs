@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+execFileSync(process.execPath, [path.join(root, 'tools/update-module-map.mjs'), '--check'], { stdio: 'inherit' });
 const dataModule = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 async function load(config, layout) {
   const url = dataModule(config);

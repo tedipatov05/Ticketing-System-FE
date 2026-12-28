@@ -119,7 +119,9 @@ npm ci --prefix tools
 node tools/check-startup.mjs --offline
 ```
 
-The check also covers WebGL context availability, local compatibility-helper loading, missing modules/textures/crest, reload recovery and the file-URL message. It does not emulate an older Safari version.
+The check also covers an older materials module in the browser's HTTP cache, WebGL context availability, local compatibility-helper loading, missing modules/textures/crest, reload recovery and the file-URL message. It does not emulate an older Safari version.
+
+All application modules use one content-derived revision in the import map, preventing older cached files from being mixed with updated modules. After editing JavaScript in `src/`, run `node tools/update-module-map.mjs` and include the updated `index.html` with the source changes. The reconstruction check verifies that these URLs are current. Serve `index.html` with revalidation (`Cache-Control: no-cache`) when configuring a production host, so returning visitors receive the current revision.
 
 ### URL options
 
