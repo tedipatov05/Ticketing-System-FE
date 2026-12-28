@@ -51,7 +51,7 @@ try {
   const first = await textureState();
   assert(first.every(t => t.width === 128));
   assert.equal(await page.evaluate(() => window.__stadium.startup.state), 'loading');
-  assert(!await page.evaluate(() => document.body.classList.contains('intro')), 'Default startup still waits for the flight');
+  assert(await page.evaluate(() => document.body.classList.contains('intro')), 'Automatic opening flight did not start');
   assert(await page.$eval('#boot', e => e.classList.contains('done')));
   // Select a seat through the actual UI while every full-resolution image is held.
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
@@ -59,6 +59,8 @@ try {
     const S = window.__stadium; for (let i = 0; i < 160; i++) S.ctl.update(.1);
     S.renderer.render(S.scene, S.camera);
   });
+  await page.keyboard.press('Escape'); await settle();
+  assert(!await page.evaluate(() => document.body.classList.contains('intro')), 'Opening flight could not be skipped');
   const id = await page.evaluate(async () => {
     const S = window.__stadium, { camStand } = await import('/src/layout.js');
     const block = S.L.blocks.find(b => b.num === 'Г3'), view = camStand(S.L, block.stand);
@@ -153,9 +155,12 @@ try {
   await load('?intro=live');
   assert(await page.evaluate(() => document.body.classList.contains('intro')), 'Explicit live flight was removed');
   assert(await page.evaluate(() => window.__stadium.startup.ready));
+  await load('?intro=0');
+  assert(!await page.evaluate(() => document.body.classList.contains('intro')), '?intro=0 did not skip the flight');
+  assert(await page.evaluate(() => window.__stadium.startup.ready));
   assert.deepEqual(errors, []);
   assert.deepEqual(consoleErrors.filter(e => !e.includes('Failed to load resource')), []);
   fs.writeFileSync(path.join(out, 'checks.json'), JSON.stringify({ first, final, seatId: id, errors }, null, 2));
-  console.log('PASS: selectable first frame before full textures; same texture identities; night during download; unchanged cart; full detail; partial failure/retry; preview fallback; initial night; disposal; opt-in intro.');
+  console.log('PASS: automatic intro and skipping; selectable preview before full textures; same texture identities; night during download; unchanged cart; full detail; partial failure/retry; preview fallback; initial night; disposal; explicit intro options.');
   console.log('Artifacts: ' + out);
 } finally { if (browser) await browser.close(); server.closeAllConnections(); await new Promise(r => server.close(r)); }

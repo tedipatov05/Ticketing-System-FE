@@ -1,10 +1,10 @@
 // ─── WEAK DEVICES ───────────────────────────────────────────────────────────────
 // Every device uses the same layout, materials and lighting, with distance-based seat detail.
-// With ?intro=auto a weak device plays the optional opening flight as a recording
+// By default a weak device plays the opening flight as a recording
 // (assets/intro-*.mp4, see src/introvideo.js) while the stadium is built behind it.
 //
 // Weak = data saver on, a phone with little memory or few cores, or a computer with 2 cores / 2 GB.
-//     ?intro=video plays the recording; ?intro=live flies live; default / ?intro=0 skips the flight
+//     ?intro=video plays the recording; ?intro=live flies live; ?intro=0 skips the flight
 
 function weak() {
   const nav = navigator, ua = nav.userAgent || '';
@@ -17,7 +17,7 @@ function weak() {
 }
 
 const param = new URLSearchParams(location.search).get('intro');
-// Seat selection is the default entry. The original flight remains available
-// explicitly, including automatic recorded/live selection with ?intro=auto.
-export const Q = { intro: ['live', 'video', 'auto'].includes(param),
-  video: param === 'video' || (param === 'auto' && !!weak()) };
+// Preserve automatic playback while previews and full detail load progressively.
+// ?intro=auto is an explicit alias for the default recorded/live device choice.
+export const Q = { intro: param !== '0',
+  video: param === 'video' || ((param === null || param === 'auto') && !!weak()) };

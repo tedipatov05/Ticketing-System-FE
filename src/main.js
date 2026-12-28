@@ -5,7 +5,7 @@
 //   · the page shows a loading screen first and builds the stadium in steps, so it never looks frozen
 //   · the picture is drawn only when something changed (camera, colours, buttons), not 60 times a second for nothing
 //   · small texture previews make the first view usable before detail and local reflections finish
-//   · the opening flight is opt-in; ?intro=auto uses a recording on weaker devices
+//   · the opening flight plays automatically, using a recording on weaker devices
 
 import * as THREE from 'three';
 import { Q } from './quality.js';

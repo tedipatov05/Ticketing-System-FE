@@ -1,6 +1,6 @@
 # Startup loading
 
-The first view now has the complete selectable stadium with 128 × 128 surface previews. It opens at the overview by default. The optional 12-second flight remains available through ?intro=live, ?intro=video and ?intro=auto.
+The first view now has the complete stadium with 128 × 128 surface previews. The 12-second opening flight plays automatically while detail loads. It can be skipped with ?intro=0; ?intro=live and ?intro=video force live or recorded playback.
 
 The original full-resolution maps download after the first render. Each replaces the image on its existing Texture object, with one upload per paint boundary. After all maps are ready, the two local reflection captures run between paint boundaries and remain cached per lighting mode. The small detail status provides progress and retry without hiding the stadium. Night mode can switch while detail downloads are still pending.
 
@@ -18,7 +18,7 @@ Three runs per scenario and revision, with alternating order. Baseline: cecc0fe.
 | Slower scenario full detail | 8.574 s | 8.908 s |
 | Transferred resource bytes before first view | 7,172,149 | 1,646,294 |
 
-The slower scenario becomes interactive about **59% earlier**. Full detail takes slightly longer because its downloads and captures are deferred. Both measurements skip the intro to isolate loading; opening directly also avoids the previous default 12-second flight. The initial overlay fades for another 0.2 seconds.
+With the intro skipped, the slower scenario becomes interactive about **59% earlier**. Full detail takes slightly longer because its downloads and captures are deferred. Both measurements use ?intro=0 to isolate loading; the automatic opening flight is additional presentation time. The initial overlay fades for another 0.2 seconds.
 
 [Raw measurements](startup-benchmark.json) include each run. These are local benchmark results, not a promise for every browser, host or device.
 

@@ -118,21 +118,21 @@ All application modules use one content-derived revision in the import map, prev
 
 | Parameter | Effect |
 | --- | --- |
-| `?intro=0` | Open directly at seat selection (also the default) |
+| `?intro=0` | Skip the automatic opening flight and open directly at seat selection |
 | `?night=1` | Start in night mode |
 | `?auto=1` | Play a scripted demo tour of the whole booking flow |
-| `?intro=video` / `?intro=live` | Play the optional recorded / live opening flight |
-| `?intro=auto` | Play the optional flight, using a recording on weaker devices |
+| `?intro=video` / `?intro=live` | Force the recorded / live opening flight |
+| `?intro=auto` | Use the default automatic flight, with a recording on weaker devices |
 
 ### The same stadium on every device
 
 Every device uses the same layout, seats and final materials. Distant rounded seats use a lighter shell and omit tiny supports beyond approximately 70 m; close views restore full geometry. Seat IDs, colours and positions remain unchanged. Static construction is batched to reduce draw calls.
 
-The stadium opens directly at the overview with small texture previews and sky reflections. Seat selection works while the original detail maps load, followed by the local stadium reflections. A small status message shows progress and offers Retry if detail loading fails; the preview remains usable. Final maps reuse the same texture objects. Rendering stays on demand, and reflections are cached for each lighting mode.
+The stadium starts the opening flight with small texture previews and sky reflections. Once the flight ends or is skipped, seat selection works while any remaining detail maps load, followed by the local stadium reflections. A small status message shows progress and offers Retry if detail loading fails; the preview remains usable. Final maps reuse the same texture objects. Rendering stays on demand, and reflections are cached for each lighting mode.
 
 For automated screenshots, await `window.__stadium.startup.ready` before capturing final materials. It resolves to false if detail loading fails or the scene is disposed. [Startup measurements](docs/performance/STARTUP.md) explain the initial-view and full-detail timings. Checks are available with `node tools/check-progressive-startup.mjs` and `node tools/profile-startup.mjs --baseline=cecc0fe --runs=3`.
 
-The 12-second opening flight is optional. `?intro=auto` uses a **recorded opening flight** on devices reporting little memory or few cores (or data saver): `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight.
+The 12-second opening flight plays automatically. Devices reporting little memory or few cores (or data saver) use a **recorded opening flight**: `assets/intro-l.mp4` for landscape and `assets/intro-p.mp4` for portrait. The recording includes the title and letterbox bars and cross-fades into the live overview. Click or any key skips it. If the video cannot play, the live flight is used instead. Choosing a stand, block and seat always uses live 3D. `?intro=video` requests the recording; `?intro=live` requests the live flight; `?intro=0` skips it entirely.
 
 The video files are snapshots and do not update with the model or the README screenshots. Regenerate them separately after changing the stadium or flight:
 
