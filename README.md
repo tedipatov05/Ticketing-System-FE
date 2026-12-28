@@ -8,8 +8,6 @@ It runs entirely in the browser with [three.js](https://threejs.org/). There is 
 
 **Material realism:** [before/after viewer](docs/materials/index.html) · [detailed strategy and PDF analysis](docs/materials/STRATEGY.md). Seven matching cameras show the live material changes, including scanned concrete/asphalt, fine seat and turf detail, analytic pitch markings and dielectric glass.
 
-**Reconstruction review:** [photo / before / after viewer](docs/reconstruction/index.html) · [technical report](docs/reconstruction/REPORT.md) · [доклад на български](docs/reconstruction/REPORT.bg.md). The review contains 11 fixed camera views, source photographs, rendering measurements and dimensions that still need club verification. These are historical photo/material reviews. The current model is a drawing-assisted demo, not a certified digital twin.
-
 ![Overview](docs/screenshots/01-overview.jpg)
 
 ## Features
@@ -81,16 +79,6 @@ npm run screenshots -- --software
 ```
 
 Chrome is detected in common install locations. Set `CHROME=/path/to/chrome` for a different location. The script serves local files through browser request interception; no separate HTTP server is needed. Three.js and its compatibility helper are included locally; startup makes no CDN requests.
-
-### Reproduce the reconstruction review
-
-    npm ci --prefix tools
-    node tools/check-reconstruction.mjs
-    node tools/check-interaction.mjs
-    node tools/capture-reconstruction.mjs
-    node tools/build-review.mjs
-
-The [report](docs/reconstruction/REPORT.md) documents rendering measurements and remaining inaccuracies. The regression check compares with commit 83ec75e, which must be present in the checkout.
 
 ### Reproduce the material review
 
@@ -189,7 +177,6 @@ assets/             official CSKA crest and recorded opening flight for weak dev
   vendor/           pinned Three.js and import-map helper, licenses and checksums
 tools/              captures, review generation, intro recording and regression checks
 docs/screenshots/   images used in this README
-docs/reconstruction/ references, comparisons, audit, reports and QA results
 docs/materials/     material before/after views, strategy and shader/interaction checks
 ```
 
@@ -218,7 +205,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 ## Notes and limitations
 
 - **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
-- **Unofficial model:** dimensions, seating inventory, facade, roof engineering and site layout require club drawings. Sources and confidence limits are recorded in the [reconstruction report](docs/reconstruction/REPORT.md).
+- **Unofficial model:** the model uses the supplied architectural plans and remains a demo for review. Dimensions, seating inventory, facade, roof engineering and site layout still need club verification. Sources and remaining differences are recorded in the [drawing-alignment report](docs/plans/REPORT.md).
 - **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the locally hosted `es-module-shims` helper. WebGL is required.
 
 ## Tech
