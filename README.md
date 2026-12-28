@@ -4,17 +4,20 @@ An interactive 3D seat picker for **Стадион „Българска арм�
 
 It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
 
+**Architectural plans:** [drawing/model comparison](docs/plans/index.html) · [measurement report and remaining differences](docs/plans/REPORT.md). The supplied site and floor PDFs now calibrate the inner bowl, rounder corners and sector А’s lower rows and staircase positions. Exterior room layouts, levels and official seat inventory still need reconciliation.
+
 **Material realism:** [before/after viewer](docs/materials/index.html) · [detailed strategy and PDF analysis](docs/materials/STRATEGY.md). Seven matching cameras show the live material changes, including scanned concrete/asphalt, fine seat and turf detail, analytic pitch markings and dielectric glass.
 
-**Reconstruction review:** [photo / before / after viewer](docs/reconstruction/index.html) · [technical report](docs/reconstruction/REPORT.md) · [доклад на български](docs/reconstruction/REPORT.bg.md). The review contains 11 fixed camera views, source photographs, rendering measurements and dimensions that still need club verification. This is a photo-based demo, not a certified digital twin.
+**Reconstruction review:** [photo / before / after viewer](docs/reconstruction/index.html) · [technical report](docs/reconstruction/REPORT.md) · [доклад на български](docs/reconstruction/REPORT.bg.md). The review contains 11 fixed camera views, source photographs, rendering measurements and dimensions that still need club verification. These are historical photo/material reviews. The current model is a drawing-assisted demo, not a certified digital twin.
 
 ![Overview](docs/screenshots/01-overview.jpg)
 
 ## Features
 
-- **Full 3D stadium:** the current layout generates **19,640 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
+- **Full 3D stadium:** the current layout generates **18,148 spectator seats in 30 blocks** across sectors А, Б, В and Г, plus the hospitality armchairs. This is the model's seat count, not an official stadium capacity.
 - **Seating and corners:** white ЦСКА seat lettering in В, revised entrances and raised corner terraces, and curved returns beside А. The away section has a narrow straight bay in Б6 and a broad corner fan in Б7, each with an entrance. Г and Б6–Б7 have the original rectangular seats folded closed by default, with standing rails. Other spectator seats use rounded shells.
-- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and an away perimeter fence that follows the terraces at about 2.4 m above the local floor, with slimmer posts and a 1.8 m rear guard. Б6–Б7 contain 1,421 seats in this demo layout; this is not an official capacity.
+- **Stairways and separation:** clear stair centres, a low mesh fence following the Г–В seating slope, and an away perimeter fence that follows the terraces at about 2.4 m above the local floor, with slimmer posts and a 1.8 m rear guard. Б6–Б7 contain 1,316 seats in this demo layout; this is not an official capacity.
+- **Plan-aligned geometry:** the inner front-wall envelope is approximately 120.02 × 82.54 m, with a 7.46 m corner radius. Sector А has 0.90 m row depth, seven measured access axes and three stair treads per row. Dimensions are inferred from pitch-calibrated drawings.
 - **Pitch and main stand:** recessed reserve-player benches keep the first row's view clear. Sector А includes a retractable player tunnel, press desks and recessed catering windows. Above them, the lower VIP balcony has two stepped seat rows and the upper balcony has one, with dark glazing, pale slab edges and a central enclosure.
 - **Roof, displays and surroundings:** revised canopy profile, one translucent panel layer with glazing bars, corrugated outer panels and red secondary steel. Suspended displays and the ribbon use official club identity; no fictional match result is shown. The entrance uses photographed shop/hospitality labels. Sector А has plain balcony fascias. Instanced foliage surrounds the stadium; park layout remains approximate.
 - **Step-by-step choice:** stadium → stand → block → seat, with smooth camera transitions between steps. Hovering shows a small ticket with availability and price.

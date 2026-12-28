@@ -1,5 +1,7 @@
 # Stadium reconstruction review — 28 December 2026
 
+> Historical photo-reconstruction pass. The later [drawing-alignment report](../plans/REPORT.md) supersedes its no-drawings assumption and generated inventory totals.
+
 This report records the architecture pass at commit 9551d66. The subsequent [material pass and PDF analysis](../materials/STRATEGY.md) has its own [before/after captures](../materials/index.html) and current measurements.
 
 This branch improves the existing interactive model of Стадион „Българска армия“ using supplied photographs and current club/stadium sources. It is a **photo-based reconstruction for review**, not a certified digital twin. No survey, CAD/BIM model, official seat inventory or camera calibration was available to certify dimensions or views.

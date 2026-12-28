@@ -1,5 +1,7 @@
 # Reconstruction audit — 28 December 2026
 
+> Historical photo-reconstruction pass. The later [drawing-alignment report](../plans/REPORT.md) supersedes its no-drawings assumption and generated inventory totals.
+
 Baseline: `83ec75e`. This is a photograph-based interactive reconstruction. No measured drawings, survey, calibrated camera data or official seat inventory were supplied. Photographs support visible arrangements, not millimetre accuracy.
 
 ## Existing implementation

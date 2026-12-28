@@ -13,7 +13,7 @@ import {
   BHL, BHW, BCR, SEAT_P, AISLE_HW, SECTOR_HW, TIERS, TIER_LAYOUT, STANDS,
   PRICES, TIER_ADD, SOLD_OUT_STAND, SOLD_OUT_BLOCK, SOLD_RANDOM, WHITE_ACCENT,
   BOWL_TOP, BOWL_DEPTH, SKY_COUNT, SKY_PER_LEVEL, SKY_SEG, BLOCKS_PER, VIP_CENTRAL, VIP_SEATS_PER_ROW, VIP_SEAT_ROWS,
-  A_SEG, A_ROWS, BAL_F, N_BACK, layoutFor, VIP_LEVELS, CATER, isOpenSeg, wrapEd, WRAPS, wrapAt, FLANK_W, HOME_FENCE,
+  A_SEG, A_ROWS, A_TIER, tierFor, BAL_F, N_BACK, layoutFor, VIP_LEVELS, CATER, isOpenSeg, wrapEd, WRAPS, wrapAt, FLANK_W, HOME_FENCE,
 } from './config.js';
 export const isA = u => Math.floor(((u % 8) + 8) % 8) === A_SEG;
 
@@ -142,10 +142,9 @@ export function generateLayout() {
   const rnd = makeRnd(12345), rnd2 = makeRnd(777);
 
   for (let ti = 0; ti < TIERS.length; ti++) {
-    const t = TIERS[ti];
     const num = {};                                   // running block number per sector letter
     for (const seg of NUM_ORDER) {
-      const nb = blocksPerStand(seg, ti), st = stands[seg], lay = layoutFor(seg);
+      const t = tierFor(seg, ti), nb = blocksPerStand(seg, ti), st = stands[seg], lay = layoutFor(seg);
       if (!nb) continue;
       // 1) the blocks of this stand (numbering, price, sold state)
       const segBlocks = [];
@@ -277,9 +276,9 @@ export function inWrap(u, d) {
 // found by marching the ray over that section — no raycast over 100k instances.
 const SEAT_TOP = 0.6;   // pick against a surface ~seat height above the treads
 
-export function rowAtD(d) {
+export function rowAtD(d, u = 0) {
   for (let ti = 0; ti < TIERS.length; ti++) {
-    const t = TIERS[ti], T = t.rows[0].T;
+    const t = tierFor(Math.floor(((u % 8) + 8) % 8), ti), T = t.rows[0].T;
     if (d >= t.d0 && d < t.dEnd) return { ti, ri: Math.min(t.rows.length - 1, Math.floor((d - t.d0) / T)) };
   }
   return null;
@@ -295,16 +294,16 @@ export function pickHeight(d, u = 0) {
     return r ? TIERS[0].rows[r.ri].y + SEAT_TOP : TIERS[0].yEnd;
   }
   if (isOpenSeg(Math.floor(((u % 8) + 8) % 8))) return d < N_BACK ? 0.02 : BOWL_TOP;   // open corner: floor, back wall
-  if (isA(u) && d >= TIERS[0].rows[A_ROWS].d) {      // main stand above its lower seating
+  if (isA(u) && d >= A_TIER.dEnd) {      // main stand above its lower seating
     const [L1, L2] = VIP_LEVELS;
-    if (d < Math.min(BAL_F, L1.front)) return TIERS[0].rows[A_ROWS - 1].y; // walkway under the overhang
+    if (d < Math.min(BAL_F, L1.front)) return A_TIER.yEnd; // walkway under the overhang
     if (d < L1.front) return CATER.sill;                 // recessed catering windows
     if (d < L2.front) return L1.floor + 1.0;              // floor 2: skyboxes, balustrade / armchairs
     if (d < L2.front + 1.0) return L2.floor + 1.0;        // floor 3: skyboxes, balustrade / armchairs
     return d > BOWL_DEPTH + 3 ? -1 : BOWL_TOP;
   }
-  const r = rowAtD(d);
-  if (r) return TIERS[r.ti].rows[r.ri].y + SEAT_TOP;
+  const r = rowAtD(d, u);
+  if (r) return tierFor(Math.floor(((u % 8) + 8) % 8), r.ti).rows[r.ri].y + SEAT_TOP;
   if (d > BOWL_DEPTH + 3) return -1;
   for (let ti = 0; ti < TIERS.length - 1; ti++)
     if (d >= TIERS[ti].dEnd && d < TIERS[ti + 1].d0) return TIERS[ti].yEnd;
@@ -339,12 +338,13 @@ export function marchBowl(o, v) {
 // hit → { tier, ri, stand, block, seat } (seat = index or -1 when on an aisle)
 export function locate(L, hit) {
   if (!hit) return null;
-  let r = rowAtD(hit.d);
+  const seg = Math.floor(((hit.u % 8) + 8) % 8);
+  let r = rowAtD(hit.d, hit.u);
   if (!r) {                                         // concourse between tiers → the tier in front
-    for (let ti = TIERS.length - 1; ti >= 0; ti--) if (hit.d >= TIERS[ti].dEnd) { r = { ti, ri: TIERS[ti].rows.length - 1 }; break; }
+    for (let ti = TIERS.length - 1; ti >= 0; ti--) if (hit.d >= tierFor(seg, ti).dEnd) { r = { ti, ri: tierFor(seg, ti).rows.length - 1 }; break; }
     if (!r) return null;
   }
-  const t = TIERS[r.ti];
+  const t = tierFor(seg, r.ti);
   let ri = r.ri;
   // hit on a riser face: that is the seat of the row in front sitting there
   if (hit.y < t.rows[ri].y + SEAT_TOP - 0.05) ri--;
@@ -368,14 +368,14 @@ const P3 = (u, d, y) => { const p = ovalPt(u, d); return [p.x, y, p.z]; };
 export const camAbove = () => ({ eye: [0, 300, 0.01], target: [0, 0, 0], fov: 50 });   // 41: from above (guide: V(0,480,0.01))
 
 export function camStand(L, seg) {                  // 44: inside the stand looking at its blocks
-  const u = seg + 0.5, mid = TIERS[Math.min(1, TIERS.length - 1)], r = mid.rows[Math.floor(mid.rows.length * 0.45)];
+  const u = seg + 0.5, mid = tierFor(seg, Math.min(1, TIERS.length - 1)), r = mid.rows[Math.floor(mid.rows.length * 0.45)];
   const wide = segLen(seg, tierMidD(mid));
   const back = 26 + wide * 0.4;
   return { eye: P3(u, -back * 0.5, 22 + back * 0.85), target: P3(u, r.d, r.y - 3), fov: 50 };
 }
 
 export function camBlock(L, b, aspect = 1.6) {      // 45: one block between two aisles
-  const blk = L.blocks[b], t = TIERS[blk.tier];
+  const blk = L.blocks[b], t = tierFor(blk.stand, blk.tier);
   let last = 0; blk.rows.forEach((r, i) => { if (r.length) last = i; });     // А has only 14 rows
   const dE = t.rows[last].d + t.rows[last].T, yE = t.rows[last].y;
   const dm = (t.d0 + dE) / 2, ym = (t.y0 + yE) / 2;
