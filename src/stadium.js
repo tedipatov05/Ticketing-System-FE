@@ -507,8 +507,15 @@ export function buildFacade(scene) {
   louv.castShadow = true; louv.receiveShadow = true; scene.add(louv);
   // steel grid behind the blades: horizontal rails following the curve + vertical posts + canopy brackets
   const RE = [];
-  for (let y = LB + 1.0; y < yTop - 0.4; y += 1.6) RE.push({ a: [bandD(y) - 1.25, y + 0.08], b: [bandD(y) - 1.25, y - 0.08], c: lin(0x1d1f23) });
-  scene.add(new THREE.Mesh(sweep(RE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide })));
+  for (let y = LB + 1.0; y < yTop - 0.4; y += 1.6) {
+    // The cladding's support rails stop at the stepped opening as its blades do.
+    // A continuous sweep here previously crossed the windows and the crest.
+    const half = archHalf(y - 0.08);
+    RE.push(sweep([{ a: [bandD(y) - 1.25, y + 0.08], b: [bandD(y) - 1.25, y - 0.08], c: lin(0x1d1f23) }],
+      { us: usBetween(AU + half, AU + 8 - half) }));
+  }
+  const rails = new THREE.Mesh(mergeGeos(RE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }));
+  rails.name = 'Louvre support rails outside entrance opening'; scene.add(rails);
   const posts = evenUs(D + 4.6, 5.5), pb = [];
   for (const u of posts) {
     for (let y = LB; y < yTop - 0.5; y += 1.2) { if (inArchAt(u, y + 0.6)) continue;
@@ -524,12 +531,44 @@ export function buildFacade(scene) {
 
 
   // ground floor of the main stand (sector А + its corners): glass curtain wall
-  const glassMat = glazing(0x738580, 0.56, { envMapIntensity: 1.2 });
-  const glassG = sweep(path([[D + 3.6, LB - 0.25], [D + 3.6, 0]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
+  // Neutral, slightly reflective panes with visible interior depth. Keep the
+  // curtain wall clear of the opaque central pier, including at oblique angles.
+  const pierHalf = 2.6 / segLen(A_SEG, D + 3.6);
+  const glazingSweep = { us: uSamples(28, SKY_SEG - 1, 3), uv: true,
+    openings: [{ u0: AU - pierHalf, u1: AU + pierHalf, d0: D + 3, d1: D + 4 }] };
+  const glassOptions = { roughness: 0.085, reflectivity: 0.55, envMapIntensity: 1.1 };
+  const glassMat = glazing(0xb9c8c9, 0.3, glassOptions);
+  const glassG = sweep(path([[D + 3.6, LB - 0.25], [D + 3.6, 0]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), glazingSweep);
   const facadeLowerGlass = new THREE.Mesh(glassG, glassMat); facadeLowerGlass.name = 'Entrance glazing'; scene.add(facadeLowerGlass);
-  const upG = sweep(path([[D + 3.35, ROOF_YO - 0.4], [D + 3.35, LB - 0.25]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
-  const facadeUpperGlass = new THREE.Mesh(upG, glazing(0x354342, 1.0, { envMapIntensity: 1.2, reflectivity: 0.8 }));
+  const upG = sweep(path([[D + 3.35, ROOF_YO - 0.4], [D + 3.35, LB - 0.25]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), glazingSweep);
+  const facadeUpperGlass = new THREE.Mesh(upG, glazing(0xaabfc2, 0.38, glassOptions));
   facadeUpperGlass.name = 'Upper exterior glazing'; scene.add(facadeUpperGlass);
+  const galleryBack = new THREE.Mesh(sweep(path([[D + 1.18, ROOF_YO - 0.4], [D + 1.18, LB - 0.25]], lin(0x30383a)),
+    { us: uSamples(28, SKY_SEG - 1, 3) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+  galleryBack.name = 'Exterior gallery rear enclosure'; scene.add(galleryBack);
+  // A recessed, undecorated interior shell stops the exterior windows looking
+  // straight through to the bowl. Use the existing hospitality floor datums;
+  // the photo supports lit galleries, but not a detailed exterior-room layout.
+  const galleryMat = std(0xc8c9c3, 0.88, 0, { emissive: lin(0xe9e5db), emissiveIntensity: 0 });
+  const galleryGeos = [];
+  // Restrict the lit backing to the opening; behind the louvres the existing
+  // dark wall must remain dark, rather than turning into a luminous rectangle.
+  for (let h = 0; h < AH; h += ASTEP) {
+    const half = archHalf(LB + h);
+    galleryGeos.push(sweep(path([[D + 1.2, LB + h + ASTEP], [D + 1.2, h ? LB + h : LB - 0.25]], lin(0xffffff)),
+      { us: usBetween(AU - half, AU + half) }));
+  }
+  for (const L of VIP_LEVELS) {
+    const half = archHalf(L.floor);
+    galleryGeos.push(sweep([
+      { a: [D + 1.2, L.floor], b: [D + 3.3, L.floor], c: lin(0x8b8d88) },
+      { a: [D + 3.3, L.floor], b: [D + 3.3, L.floor - 0.45], c: lin(0x353b3e) },
+      { a: [D + 3.3, L.floor - 0.45], b: [D + 1.2, L.floor - 0.45], c: lin(0xe8e7e2) },
+    ], { us: usBetween(AU - half, AU + half) }));
+  }
+  galleryMat.vertexColors = true;
+  const gallery = new THREE.Mesh(mergeGeos(galleryGeos), galleryMat);
+  gallery.name = 'Recessed entrance gallery shell'; scene.add(gallery);
 
   // inside the glass: the lit restaurant, museum and fan shop on two floors
   const inF = 4.6, inUsr = uSamples(28, SKY_SEG - 1, 3);
@@ -555,27 +594,35 @@ export function buildFacade(scene) {
   shU2.forEach((u, i) => shf.setMatrixAt(i, orient(M, u, D + 1.6, 1.0, 1, 1, 1)));
   shf.instanceMatrix.needsUpdate = true; scene.add(shf);
 
-  // mullions every 1.6 m, two transoms, and glazed double doors
-  const gu = evenUs(D + 3.55, 2.4).filter(u => inUs(u, SKY_SEG - 1, 3));
-  const mul = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1, 0.14), std(0x16181b, 0.4, 0.6), gu.length * 2);
+  // Fine mullions at the existing 2.4 m bay spacing. The upper horizontal
+  // divisions follow the modeled floor levels, rather than a tiled 1.8 m grid.
+  // Widths remain photo-fit estimates pending a measured exterior elevation.
+  const gu = evenUs(D + 3.55, 2.4).filter(u => inUs(u, SKY_SEG - 1, 3) && Math.abs(u - AU) > pierHalf);
+  const mul = new THREE.InstancedMesh(new THREE.BoxGeometry(0.065, 1, 0.12), std(0x353b3e, 0.46, 0.35), gu.length * 2);
   gu.forEach((u, i) => {
     mul.setMatrixAt(i * 2, orient(M, u, D + 3.53, (LB - 0.25) / 2, 1, LB - 0.25, 1));
     mul.setMatrixAt(i * 2 + 1, orient(M, u, D + 3.3, (LB + ROOF_YO) / 2, 1, ROOF_YO - LB, 1));     // continuing behind the louvres
   });
-  mul.instanceMatrix.needsUpdate = true; scene.add(mul);
-  const trans = [0.35, 2.95, inF - 0.2, LB - 0.3].map(y => ({ a: [D + 3.5, y + 0.1], b: [D + 3.5, y - 0.04], c: lin(0x16181b) }))
-    .concat([LB + 1.6, LB + 3.4, LB + 5.2, LB + 7.0, LB + 8.8].filter(y => y < ROOF_YO - 0.5).map(y => ({ a: [D + 3.28, y + 0.08], b: [D + 3.28, y - 0.04], c: lin(0x16181b) })));
-  scene.add(new THREE.Mesh(sweep(trans, { us: uSamples(28, SKY_SEG - 1, 3) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 })));
+  mul.instanceMatrix.needsUpdate = true; mul.name = 'Entrance glazing mullions'; scene.add(mul);
+  const trans = [0.12, 2.95, inF - 0.2, LB - 0.28].map(y => ({ a: [D + 3.62, y + 0.035], b: [D + 3.62, y - 0.035], c: lin(0x353b3e) }))
+    .concat(VIP_LEVELS.map(L => ({ a: [D + 3.38, L.floor], b: [D + 3.38, L.floor - 0.18], c: lin(0x353b3e) })));
+  const transoms = new THREE.Mesh(sweep(trans, glazingSweep), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.35 }));
+  transoms.name = 'Entrance glazing transoms'; scene.add(transoms);
   // recessed dark entrance portals with glazed double doors (photos)
   const du = [0.12, 0.31, 0.45, 0.6, 0.74, 0.9].map(f => SKY_SEG + f);
   const portal = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 3.0, 1.0), basic(0x0c0e11), du.length);
-  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), glazing(0x738580, 0.56), du.length);
+  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), glazing(0xb9c8c9, 0.3, glassOptions), du.length);
   du.forEach((u, i) => { portal.setMatrixAt(i, orient(M, u, D + 3.2, 1.5, 1, 1, 1)); dGlass.setMatrixAt(i, orient(M, u, D + 3.72, 1.3, 1, 1, 1)); });
   portal.instanceMatrix.needsUpdate = dGlass.instanceMatrix.needsUpdate = true; scene.add(portal, dGlass);
 
   // Official crest, including all three stars, at its original aspect ratio.
+  // The photographed night sign is illuminated. Reuse its alpha-cut artwork
+  // as the emissive mask so the stars and badge light up without a bright square.
+  const crestMap = crestTex();
+  const crestMat = std(0xffffff, 0.52, 0.08, { map: crestMap, emissiveMap: crestMap,
+    emissive: 0xffffff, emissiveIntensity: 0, transparent: true, alphaTest: 0.1 });
   const crest = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4),
-    std(0xffffff, 0.52, 0.08, { map: crestTex(), transparent: true, alphaTest: 0.1 }));
+    crestMat);
   crest.name = 'Official main entrance crest';
   orient(M, AU, D + 3.98, 9.2, 1, 1, 1).decompose(crest.position, crest.quaternion, crest.scale);
   scene.add(crest);
@@ -642,7 +689,16 @@ export function buildFacade(scene) {
   big.castShadow = true; scene.add(big);
   const reflection = cachedReflection(scene, V3(ARCH_U, D + 5.2, 8.5),
     [glassMat, facadeUpperGlass.material, dGlass.material], [facadeLowerGlass, facadeUpperGlass, dGlass]);
-  return { bandMat, bakeReflection: reflection.bake, dispose: reflection.dispose };
+  return {
+    setNight(on) {
+      bandMat.emissive.copy(lin(on ? 0xd0142e : 0x000000));
+      bandMat.emissiveIntensity = on ? 0.85 : 0;
+      crestMat.emissiveIntensity = on ? 1.8 : 0;
+      // Approximate interior ambient light without additional real-time lights.
+      galleryMat.emissiveIntensity = on ? 0.06 : 0;
+    },
+    bakeReflection: reflection.bake, dispose: reflection.dispose,
+  };
 }
 
 // ─── ROOF (white membrane on radial steel trusses, open in the middle) ──────────

@@ -7,13 +7,15 @@ import { views as reconstructionViews } from './reconstruction-views.mjs';
 import { materialViews } from './material-views.mjs';
 import { validateMaterialRender } from './validate-material-render.mjs';
 import { planViews } from './plan-views.mjs';
+import { facadeViews } from './facade-views.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const phase = process.argv.includes('--before') ? 'before' : 'after';
 const materials = process.argv.includes('--materials');
 const plans = process.argv.includes('--plans');
-const views = plans ? planViews : materials ? materialViews : reconstructionViews;
-const out = path.join(root, plans ? 'docs/plans' : materials ? 'docs/materials' : 'docs/reconstruction', phase);
+const facade = process.argv.includes('--facade');
+const views = facade ? facadeViews : plans ? planViews : materials ? materialViews : reconstructionViews;
+const out = path.join(root, facade ? 'docs/facade' : plans ? 'docs/plans' : materials ? 'docs/materials' : 'docs/reconstruction', phase);
 fs.mkdirSync(out, { recursive: true });
 const chrome = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(fs.existsSync);
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist'] });

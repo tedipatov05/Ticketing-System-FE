@@ -179,8 +179,7 @@ async function main() {
     scene.fog.color.copy(lin(preset.fog));
     lights.setNight(on);
     environmentMaterials.forEach((base, material) => { material.envMapIntensity = base * preset.environment; });
-    facade.bandMat.emissive = lin(on ? 0xd0142e : 0x000000);
-    facade.bandMat.emissiveIntensity = on ? 0.85 : 0;
+    facade.setNight(on);
     renderer.toneMappingExposure = preset.exposure;
     roof.group.getObjectByName('Roof LED lens arrays').material.emissiveIntensity = on ? 2.0 : 0.04;
   }

@@ -1,0 +1,79 @@
+{
+  "capturedAt": "2026-12-28T14:49:41.210Z",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "loadedMs": 1761,
+  "model": {
+    "seats": 18148,
+    "blocks": 30,
+    "away": 1316,
+    "hospitalityChairs": 404,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  "metrics": [
+    {
+      "id": "front-day",
+      "calls": 788,
+      "triangles": 5012531,
+      "geometries": 789,
+      "textures": 91,
+      "programs": 112,
+      "readbackFrameMedianMs": 9.4,
+      "readbackFrameMaxMs": 11.2
+    },
+    {
+      "id": "entrance-day",
+      "calls": 675,
+      "triangles": 7249938,
+      "geometries": 789,
+      "textures": 91,
+      "programs": 112,
+      "readbackFrameMedianMs": 9.5,
+      "readbackFrameMaxMs": 10.3
+    },
+    {
+      "id": "oblique-day",
+      "calls": 569,
+      "triangles": 7248547,
+      "geometries": 789,
+      "textures": 91,
+      "programs": 112,
+      "readbackFrameMedianMs": 9,
+      "readbackFrameMaxMs": 9.7
+    },
+    {
+      "id": "front-night",
+      "calls": 788,
+      "triangles": 5012531,
+      "geometries": 790,
+      "textures": 94,
+      "programs": 221,
+      "readbackFrameMedianMs": 7.7,
+      "readbackFrameMaxMs": 8.4
+    },
+    {
+      "id": "entrance-night",
+      "calls": 675,
+      "triangles": 7249938,
+      "geometries": 790,
+      "textures": 94,
+      "programs": 221,
+      "readbackFrameMedianMs": 8.5,
+      "readbackFrameMaxMs": 9.2
+    },
+    {
+      "id": "oblique-night",
+      "calls": 569,
+      "triangles": 7248547,
+      "geometries": 790,
+      "textures": 94,
+      "programs": 221,
+      "readbackFrameMedianMs": 8.8,
+      "readbackFrameMaxMs": 9
+    }
+  ],
+  "errors": [],
+  "missing": []
+}
