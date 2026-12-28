@@ -2,10 +2,12 @@
   "name": "cska-ticketing-platform",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "start": "ng serve --host 127.0.0.1",
     "build": "ng build",
     "check": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test tools/check-ticketing.mjs",
     "prestart": "node tools/prepare-assets.mjs",
     "prebuild": "node tools/prepare-assets.mjs"
   },

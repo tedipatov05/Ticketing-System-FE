@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { FanCard, TicketHolder, isFanCard, normalizeFanId, validateTicketHolders } from './fan-cards';
 
 export interface StadiumSeat {
   id: string; modelSeatId: number | null; sector: string; gate: string; block: string; row: number; seat: number;
@@ -8,12 +9,14 @@ export interface StadiumSeat {
 }
 export interface ClubEvent { id: string; title: string; opponent: string; dateLabel: string; venue: string; demo: boolean; }
 export interface Quote { id: string; eventId: string; items: StadiumSeat[]; totalMinor: number; currency: 'BGN'; expiresAt: number; }
-export interface DemoOrder extends Quote { reference: string; createdAt: string; demo: true; }
+// null is accepted only when reading older demo orders, before fan cards existed.
+export interface OrderTicket extends StadiumSeat { fanCard: FanCard | null; }
+export interface DemoOrder extends Quote { items: OrderTicket[]; reference: string; createdAt: string; demo: true; }
 export interface Buyer { name: string; email: string; }
 export interface TicketingGateway {
   events(): Promise<ClubEvent[]>;
   quote(eventId: string, seats: StadiumSeat[]): Promise<Quote>;
-  confirm(quoteId: string, buyer: Buyer, idempotencyKey: string): Promise<DemoOrder>;
+  confirm(quoteId: string, buyer: Buyer, ticketHolders: TicketHolder[], idempotencyKey: string): Promise<DemoOrder>;
 }
 export const TICKETING = new InjectionToken<TicketingGateway>('TicketingGateway');
 export const API_BASE = new InjectionToken<string>('Ticketing API base', { factory: () => '/api' });
@@ -44,18 +47,28 @@ export class OrderHistory {
       return data.filter((o): o is DemoOrder => o && o.demo === true && typeof o.reference === 'string' &&
         typeof o.eventId === 'string' && typeof o.createdAt === 'string' && Array.isArray(o.items) &&
         o.items.length > 0 && o.items.length <= 6 && o.items.every(isSeat) &&
-        o.totalMinor === o.items.reduce((n: number, s: StadiumSeat) => n + s.priceMinor, 0)).slice(0, 50);
+        o.items.every((s: OrderTicket) => s.fanCard == null || isFanCard(s.fanCard)) &&
+        o.totalMinor === o.items.reduce((n: number, s: StadiumSeat) => n + s.priceMinor, 0))
+        .map(o => ({ ...o, items: o.items.map(s => ({ ...s, fanCard: s.fanCard ? {
+          cardId: normalizeFanId(s.fanCard.cardId), fanId: normalizeFanId(s.fanCard.fanId),
+        } : null })) }));
     } catch { return []; }
   }
   add(order: DemoOrder) {
     if (this.orders().some(o => o.reference === order.reference)) return;
-    this.orders.update(list => [order, ...list].slice(0, 50));
+    // Retain all issued identities: pruning the display history would otherwise
+    // allow the oldest fan to buy a second ticket after 50 orders.
+    this.orders.update(list => [order, ...list]);
     try { sessionStorage.setItem(this.key, JSON.stringify(this.orders())); }
     catch { this.storageNotice.set('Историята е достъпна само докато тази страница е отворена.'); }
   }
   unavailable(eventId: string) {
     return [...new Set(this.orders().filter(o => o.eventId === eventId).flatMap(o => o.items.flatMap(s =>
       s.modelSeatId === null ? [s.id] : [s.id, `seat:${s.modelSeatId}`])))];
+  }
+  fanCards(eventId: string): FanCard[] {
+    return this.orders().filter(o => o.eventId === eventId).flatMap(o =>
+      o.items.flatMap(s => s.fanCard ? [{ ...s.fanCard }] : []));
   }
 }
 
@@ -77,11 +90,12 @@ export class DemoTicketingGateway implements TicketingGateway {
     for (const [id, q] of this.quotes) if (q.expiresAt < Date.now()) this.quotes.delete(id);
     this.quotes.set(quote.id, quote); return structuredClone(quote);
   }
-  async confirm(quoteId: string, buyer: Buyer, key: string): Promise<DemoOrder> {
+  async confirm(quoteId: string, buyer: Buyer, ticketHolders: TicketHolder[], key: string): Promise<DemoOrder> {
     const previous = this.confirmations.get(key); if (previous) return previous;
     const q = this.quotes.get(quoteId);
     if (!q || q.expiresAt <= Date.now()) throw Error('Прегледът е изтекъл. Върнете се към местата и продължете отново.');
     if (!buyer.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email)) throw Error('Въведете име и валиден имейл.');
+    const holders = validateTicketHolders(q.items.map(s => s.id), ticketHolders, this.history.fanCards(q.eventId));
     // Validate and commit in one synchronous turn so duplicate submissions cannot
     // pass availability checks before the first order is recorded.
     const taken = this.history.unavailable(q.eventId);
@@ -89,6 +103,7 @@ export class DemoTicketingGateway implements TicketingGateway {
       throw Error('Някое от местата вече е в завършена демо поръчка. Изберете друго място.');
     // Contact details never leave the page and are deliberately not stored.
     const order: DemoOrder = { ...structuredClone(q), reference: 'DEMO-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+      items: q.items.map((seat, i) => ({ ...structuredClone(seat), fanCard: { cardId: holders[i].cardId, fanId: holders[i].fanId } })),
       createdAt: new Date().toISOString(), demo: true };
     this.history.add(order); this.confirmations.set(key, order); this.quotes.delete(quoteId); return order;
   }
@@ -104,7 +119,7 @@ export class HttpTicketingGateway implements TicketingGateway {
   quote(eventId: string, seats: StadiumSeat[]) {
     return firstValueFrom(this.http.post<Quote>(`${this.base}/quotes`, { eventId, seatIds: seats.map(s => s.id) }));
   }
-  confirm(quoteId: string, buyer: Buyer, key: string) {
-    return firstValueFrom(this.http.post<DemoOrder>(`${this.base}/demo-orders`, { quoteId, buyer }, { headers: { 'Idempotency-Key': key } }));
+  confirm(quoteId: string, buyer: Buyer, ticketHolders: TicketHolder[], key: string) {
+    return firstValueFrom(this.http.post<DemoOrder>(`${this.base}/demo-orders`, { quoteId, buyer, ticketHolders }, { headers: { 'Idempotency-Key': key } }));
   }
 }

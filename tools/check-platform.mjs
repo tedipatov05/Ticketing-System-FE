@@ -125,14 +125,31 @@ try {
   await page.click('.order-summary .button');
   await page.waitForSelector('.review-panel');
   assert(await page.$eval('form button[type=submit]',b=>b.disabled),'Invalid form cannot submit');
+  assert.equal(await page.$$eval('.fan-card-fields',n=>n.length),2,'A fan card is required for each ticket');
+  const setField = async (selector,value) => page.$eval(selector,(input,value)=>{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));},value);
+  await page.type('#fan-card-0','card-0001'); await page.type('#fan-id-0','fan-0001');
+  await page.type('#fan-card-1','CARD-0002'); await page.type('#fan-id-1',' FAN-0001 ');
+  await page.waitForFunction(()=>document.querySelector('#fan-error').textContent.includes('фен вече е добавен'));
+  await setField('#fan-id-1','FAN-0002'); await setField('#fan-card-1',' CARD-0001 ');
+  await page.waitForFunction(()=>document.querySelector('#fan-error').textContent.includes('карта вече е използвана'));
+  await setField('#fan-card-1','CARD-0002');
   // Returning to the model retains the selection and the WebGL context.
   await page.click('.review-panel>.text-link');
   await page.waitForSelector('.viewer-panel:not([hidden])');
   assert.deepEqual(await frame.evaluate(() => window.__stadium.ctl.selection().map(s=>s.id)),modelBefore);
   await page.click('.order-summary .button');
   await page.waitForSelector('.review-panel');
+  assert.equal(await page.$eval('#fan-card-0',e=>e.value),'card-0001','Fan assignments survive review/back');
+  assert.deepEqual(await page.$$eval('.fan-card-fields',n=>n.map(e=>e.dataset.seatId)),modelBefore,'Fan cards stay attached to the exact seats');
   await page.type('#buyer-name','Demo Supporter'); await page.type('#buyer-email','fan@example.com');
   await page.click('input[type=checkbox]');
+  await setField('#fan-card-1','   ');
+  await page.waitForFunction(()=>document.querySelector('form button[type=submit]').disabled);
+  await setField('#fan-card-1','CARD-0002');
+  await page.waitForFunction(()=>!document.querySelector('form button[type=submit]').disabled);
+  // Capture at the top so fixed/sticky controls retain their visible positions.
+  await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.screenshot({path:path.join(out,'03-platform-review.jpg'),fullPage:true,type:'jpeg',quality:88});
   // Expiry is enforced; no order is issued with a stale quote.
   await page.evaluate(() => { window.__testNow = Date.now; const now=Date.now(); Date.now=()=>now+11*60*1000; });
@@ -151,12 +168,17 @@ try {
   assert(!storage.includes('fan@example.com')&&!storage.includes('Demo Supporter'),'Contact details must not be persisted');
   assert.equal(JSON.parse(storage).length,1);
   assert.equal(JSON.parse(storage)[0].totalMinor,5000);
+  assert.deepEqual(JSON.parse(storage)[0].items.map(s=>s.fanCard),[
+    {cardId:'CARD-0001',fanId:'FAN-0001'},{cardId:'CARD-0002',fanId:'FAN-0002'},
+  ]);
+  assert((await page.$eval('.receipt',e=>e.textContent)).includes('FAN-0001'));
   await page.screenshot({path:path.join(out,'04-platform-confirmation.jpg'),fullPage:true,type:'jpeg',quality:88});
   console.log('PASS: real Г3 seats, together, seat POV, remove, bridge validation, review/back, form validation, expiry, demo order and disposal.');
   await page.click('.confirmation-actions .button');
   await page.waitForSelector('.history-card');
   await page.reload({waitUntil:'networkidle0'}); await page.waitForSelector('.history-card');
   assert.equal(await page.$$eval('.history-card',n=>n.length),1);
+  assert((await page.$eval('.history-card',e=>e.textContent)).includes('CARD-0002'));
   await page.goto(origin+'/#/tickets/army-demo',{waitUntil:'load'});
   await page.waitForSelector('iframe'); frame = await (await page.$('iframe')).contentFrame();
   await frame.waitForFunction(()=>window.__stadium,{timeout:180000}); await settle();
@@ -171,6 +193,12 @@ try {
   assert((await page.$eval('.summary-total',e=>e.textContent)).includes('250,00'));
   await page.type('#buyer-name','Demo VIP'); await page.type('#buyer-email','vip@example.com');
   await page.click('input[type=checkbox]');
+  await page.type('#fan-card-0','NEW-CARD'); await page.type('#fan-id-0','fan-0001');
+  await page.waitForFunction(()=>document.querySelector('#fan-error').textContent.includes('фен вече има билет'));
+  assert(await page.$eval('form button[type=submit]',b=>b.disabled));
+  await setField('#fan-id-0','FAN-VIP-0003'); await setField('#fan-card-0','card-0002');
+  await page.waitForFunction(()=>document.querySelector('#fan-error').textContent.includes('карта вече е използвана'));
+  await setField('#fan-card-0','CARD-VIP-0003');
   // Repeated submission must not issue a second order.
   await page.waitForFunction(() => !document.querySelector('form button[type=submit]').disabled);
   await page.$eval('form button[type=submit]', b => { b.click(); b.click(); });
@@ -179,7 +207,9 @@ try {
   assert.equal(vipOrders.length,2);
   assert.equal(vipOrders[0].items[0].modelSeatId,null,'Direct hospitality must not reserve a phantom regular seat');
   assert(vipOrders[0].items[0].id.startsWith('vip:'));
+  assert.equal(vipOrders[0].items[0].fanCard.fanId,'FAN-VIP-0003');
   console.log('PASS: direct skybox order and duplicate-submit protection.');
+  console.log('PASS: per-ticket fan cards, normalized duplicates, same-match history/VIP checks, persistence and seat associations.');
   await page.goto(origin+'/#/tickets/does-not-exist',{waitUntil:'networkidle0'});
   await page.waitForFunction(()=>document.body.innerText.includes('Събитието не е достъпно.'));
   assert.equal((await page.$$('iframe')).length,0);
@@ -199,6 +229,19 @@ try {
   await mf.evaluate(() => { const s = window.__stadium; s.renderer.render(s.scene, s.camera); });
   assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile booking horizontal overflow');
   await mobile.screenshot({path:path.join(out,'06-platform-mobile-stadium.jpg'),fullPage:true,type:'jpeg',quality:88});
+  await mobile.select('#block-select',String(block));
+  await mf.waitForFunction(()=>window.__stadium.ctl.busy());
+  await mf.evaluate(async()=>{const s=window.__stadium;for(let i=0;i<180;i++){s.ctl.update(.1);await Promise.resolve();}s.renderer.render(s.scene,s.camera);});
+  await mobile.waitForFunction(()=>!document.querySelector('#block-select').disabled);
+  await mobile.click('.block-tools button');
+  await mobile.waitForFunction(()=>document.querySelectorAll('.selected-seats li').length===2);
+  await mobile.click('.order-summary .button'); await mobile.waitForSelector('.review-panel');
+  await mobile.type('#fan-card-0','CARD-MOBILE-1'); await mobile.type('#fan-id-0','FAN-MOBILE-1');
+  await mobile.type('#fan-card-1','CARD-MOBILE-2'); await mobile.type('#fan-id-1','FAN-MOBILE-2');
+  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile fan-card fields overflow');
+  await mobile.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+  await mobile.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await mobile.screenshot({path:path.join(out,'07-platform-mobile-fan-cards.jpg'),fullPage:true,type:'jpeg',quality:88});
   assert.deepEqual(missing,[],'Missing resources'); assert.deepEqual(errors,[],'Browser errors');
   console.log('PASS: production desktop/mobile, unknown event, information page, no missing resources or browser errors.');
 } finally { if(browser) await browser.close(); await new Promise(resolve=>server.close(resolve)); }
