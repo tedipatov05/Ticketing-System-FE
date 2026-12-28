@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "description": "Build-time helpers (not shipped to visitors)",
-  "scripts": { "intro": "node record-intro.mjs", "screenshots": "node capture-screenshots.mjs" },
+  "scripts": { "intro": "node record-intro.mjs", "screenshots": "node capture-screenshots.mjs",
+    "review": "node capture-reconstruction.mjs", "materials": "node capture-reconstruction.mjs --materials",
+    "check": "node check-reconstruction.mjs" },
   "devDependencies": { "ffmpeg-static": "^5.2.0", "puppeteer-core": "^23.0.0" }
 }

@@ -1,0 +1,89 @@
+{
+  "capturedAt": "2026-12-28T12:07:55.987Z",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "loadedMs": 1955,
+  "model": {
+    "seats": 19640,
+    "blocks": 30,
+    "away": 1421,
+    "hospitalityChairs": 464,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  "metrics": [
+    {
+      "id": "seats",
+      "calls": 188,
+      "triangles": 7730428,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 6.8,
+      "readbackFrameMaxMs": 7.9
+    },
+    {
+      "id": "pitch-detail",
+      "calls": 284,
+      "triangles": 7737074,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 9.1,
+      "readbackFrameMaxMs": 10.6
+    },
+    {
+      "id": "roof-detail",
+      "calls": 320,
+      "triangles": 7745497,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 8.2,
+      "readbackFrameMaxMs": 8.6
+    },
+    {
+      "id": "premium-detail",
+      "calls": 206,
+      "triangles": 7740505,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 7.8,
+      "readbackFrameMaxMs": 8.7
+    },
+    {
+      "id": "entrance",
+      "calls": 630,
+      "triangles": 7750468,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 9,
+      "readbackFrameMaxMs": 9.1
+    },
+    {
+      "id": "wide",
+      "calls": 389,
+      "triangles": 7740980,
+      "geometries": 785,
+      "textures": 90,
+      "programs": 82,
+      "readbackFrameMedianMs": 8.6,
+      "readbackFrameMaxMs": 9.6
+    },
+    {
+      "id": "night",
+      "calls": 389,
+      "triangles": 7740980,
+      "geometries": 786,
+      "textures": 92,
+      "programs": 159,
+      "readbackFrameMedianMs": 7.4,
+      "readbackFrameMaxMs": 8
+    }
+  ],
+  "errors": [],
+  "missing": []
+}

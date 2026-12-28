@@ -1,17 +1,19 @@
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 // The new Стадион „Българска армия" (ЦСКА София, Borisova Gradina, opened 2026, IPA
 // Architects): a football-only, single-tier bowl surrounding the pitch, a continuous
-// roof over every seat, 18,540 capacity in sectors А, Б, В, Г, 20 executive skyboxes,
-// two corner video boards and a ~400 m LED ribbon. Public sources give no plans, so the
-// sector orientation and facade are assumptions (see STANDS). Built with the method of
+// roof over every seat, sectors А, Б, В, Г, 20 modeled executive skyboxes,
+// two corner video boards and a ~400 m LED ribbon. The user-supplied site/floor plans
+// now calibrate the inner footprint and main-stand treads (docs/plans/REPORT.md).
+// Heights, roof and sector labels still require independent evidence. Built with the method of
 // the Omnya "Full Stadium Blueprint" (tier() recipe, one InstancedMesh, guide cameras).
 // Pure data — no three.js import, so layout maths can be tested in Node.
 
 // Pitch (FIFA standard ~105×68 m) and the inner oval the bowl wraps around.
 export const PL = 105, PW = 68;            // pitch length / width (m)
-// A compact English-style box: stands close to the touchlines, closed rounded corners.
-// Tight, nearly square corners like the real bowl (photos): a 3.5 m inner radius.
-export const BHL = 62, BHW = 41.5, BCR = 3.5; // inner half-length / half-width / corner radius (m)
+// Site PDF, pitch-scaled: front-wall corner arc ≈7.46 m, centres (±52.55, ±33.81).
+// ovalPt is offset inward by T1.d0 (0.60 m); first concrete edge is at d0.
+// These are drawing-derived fits, not surveyed/as-built dimensions.
+export const BHL = 59.41, BHW = 40.67, BCR = 6.86; // inner half-length / half-width / corner radius (m)
 
 // Seat spacing along a row (50 cm, per guide "t += 0.5 / sc").
 export const SEAT_P = 0.5;
@@ -37,9 +39,20 @@ export function tier(n, d0, y0, T, r0, r1) {
 }
 
 // ONE tier all the way round (the new stadium has a "single-tier seating bowl").
-export const T1 = tier(29, 0.6, 1.3, 0.80, 0.36, 0.58);   // 29 rows → ≈18.2k with every entrance, press desk and terrace cut out (real: 18,540)
+export const T1 = tier(29, 0.6, 1.3, 0.80, 0.36, 0.58);   // Photo-derived cross-section; generated count is not official capacity.
 export const TIERS = [T1];
 export const TIER_NAME = ['Single tier'];
+
+// Floor PDF: 14 lower main-stand rows at 0.901 m pitch and three 0.300 m
+// stair treads per seating row. Keep photo-derived elevations until sections exist.
+export const A_SEG = 6, A_ROWS = 14;
+export const A_TIER = { ...T1, rows: T1.rows.slice(0, A_ROWS).map((r, i) =>
+  ({ ...r, d: T1.d0 + i * 0.90, T: 0.90 })),
+  dEnd: T1.d0 + A_ROWS * 0.90, yEnd: T1.rows[A_ROWS - 1].y };
+export const tierFor = (seg, ti = 0) => seg === A_SEG && ti === 0 ? A_TIER : TIERS[ti];
+// World X centres traced from the floor-plan staircase treads, in metres.
+export const A_ACCESS_X = [-42.038, -30.077, -23.321, -8.518, 8.518, 30.077, 42.038];
+const aFraction = x => 0.5 + x / (2 * (BHL - BCR));
 
 // Reserve benches sit below the main stand's first row, reached by shallow turf steps.
 // Shared bounds let the apron, underlying ground and stand wall leave the same open recess.
@@ -55,24 +68,24 @@ export const DUGOUT = {
   technicalFrontZ: -(PW / 2 + 1.4), technicalMargin: 1.0,
 };
 export const DUGOUT_FRONT_Z = DUGOUT.floorFrontZ + DUGOUT.stepDepth * DUGOUT.steps;
-export const PLAYER_TUNNEL = { halfWidth: 2.15, backZ: -(BHW + T1.rows[5].d) + 0.12, frontZ: -(PW / 2 + 2.0), eaveY: 2.35, ridgeY: 2.68 };
+export const PLAYER_TUNNEL = { halfWidth: 2.15, backZ: -(BHW + A_TIER.rows[5].d) + 0.12, frontZ: -(PW / 2 + 2.0), eaveY: 2.35, ridgeY: 2.68 };
 
 // ─── SECTOR А, THE MAIN STAND (its own cross-section, from the Nov 2026 photos) ────
 // Lower seating → low recessed catering windows → two hospitality balconies.
 // The close-up has two stepped seat rows below, one above, dark structural bays,
 // pale slab edges and a central enclosure interrupting the upper seating.
 // The 20 executive skyboxes are 10 per floor along the lounges.
-export const A_SEG = 6, A_ROWS = 14;
 // photos: the entrances open ON the stair aisles (white walls, steps running down from them) —
 // `at` lists AISLE indices k (the aisle at k / blocks along the stand): a quarter, the centre, three quarters
 // Staircases and entrances, read strip by strip off the full-res match photos (perspective-corrected):
 // a staircase on EVERY block border; an entrance only on every other one, at a given height —
 //   H = top of the seating (just under the walkway), M = mid-height, L = near the front.
+// Legacy fallback; explicit measured STANDS[A_SEG] access overrides these fractions.
 // Main stand А (8 blocks), from the Б-end corner: stairs at 1/8 … 7/8; entrances H at 1/8, M at 3/8,
 // L at 5/8 (red-lined, near the halfway line), H at 7/8; stairs only at 2/8, 4/8, 6/8.
 export const A_LAYOUT = { crossRow: -1, vom: { hw: 1.3, stairs: { side: [1, 2, 3, 4, 5, 6, 7] },
   ent: { side: [[1, 'H'], [3, 'M'], [5, 'L'], [7, 'H']] } } };
-const A_LAST = T1.rows[A_ROWS - 1];
+const A_LAST = A_TIER.rows[A_ROWS - 1];
 export const BAL_F = A_LAST.d + A_LAST.T + 1.2;   // front edge of the first slab
 export const LOUNGE_H = 4.25, LOUNGE_D = 5.0, SLAB = 0.45, OUT_ROW = 2.65, STEP_BACK = 0.8;
 // Most of the catering room is behind the seating, with only its upper windows exposed.
@@ -107,8 +120,13 @@ export const BOWL_DEPTH = Math.max(VIP_LEVELS[1].back, N_BACK) + 1.5;        // 
 export const ROOF_DO = BOWL_DEPTH + 4.5, ROOF_DI = -1;        // outer / inner edge depth
 // The roof floats ROOF_LIFT m above the top of the stands so the LED ribbon (and the results board) have clear air
 // between the stands and the roof steel, like the match photos — the trusses no longer hang down in front of the screens.
-export const ROOF_LIFT = 4.0;
+export const ROOF_LIFT = 1.6; // Photo-fit estimate: closes the excessive gap above the LED ribbon.
 export const ROOF_YO = BOWL_TOP + 3.2 + ROOF_LIFT, ROOF_YI = BOWL_TOP + 6 + ROOF_LIFT;  // outer / inner edge height
+export const ROOF = { clearFraction: 0.38, deckThickness: 0.16, fasciaHeight: 0.7,
+  trussTipDepth: 0.65, trussRootDepth: 2.8, baySpacing: 8.5 };
+export const roofHeight = d => ROOF_YI + (ROOF_YO - ROOF_YI) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI);
+export const roofBottomChord = d => roofHeight(d) - 0.34 -
+  (ROOF.trussTipDepth + (ROOF.trussRootDepth - ROOF.trussTipDepth) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI));
 
 // Away photo: a short straight bay beside Б, opening out into the large corner fan.
 // Its two bookable blocks and its physical enclosure use the same boundary.
@@ -124,8 +142,8 @@ export const AWAY_SECTION = { seg: 4, start: 0.765, split: 0.97, fenceOffset: 0.
 // screen is outside Г. Sector В is taken as the long side opposite the main stand.
 //   seg 0: +x end, 1: (+x,+z) corner, 2: +z side, 3: (−x,+z) corner,
 //   4: −x end, 5: (−x,−z) corner, 6: −z side, 7: (+x,−z) corner.
-// The two corners beside the main stand have NO seats (photos): they are open vehicle
-// access corners for team buses and ambulances. The away fans are Б6–Б7, the two blocks
+// The two corners beside the main stand have open vehicle access at pitch level
+// and wrapped upper seating (WRAPS) above the passages. The away fans are Б6–Б7, the two blocks
 // of the Б end nearest the main stand, inside a mesh enclosure.
 // SECTIONS (blocks) — sized from the official capacities (≈ 700–900 seats a section; Б has at least
 // Б1–Б7 since the away fans are "Б6 and Б7"): А 4, В 6, Г 7, Б 7. Each section has ONE entrance with
@@ -175,7 +193,9 @@ export const STANDS = [
     // entrances 0.109 / 0.286 / 0.902. PRESS TRIBUNE: a zone, not whole blocks — f 0.229…0.376 (across the
     // 0.286 entrance), rows 5–14 only: a long red desk on rows 5, 7, 9, 11, 13 with the press seats tucked
     // under it on the row behind; the four front rows and the strip up to the 0.421 stair are ordinary seats
-    entAt: [[0.109, 'H'], [0.286, 'H'], [0.902, 'H'], [0.5, 'T']], plainAt: [0.224, 0.421, 0.582, 0.785],
+    // Floor plan fixes the seven aisle centres; photographs identify the three portals.
+    entAt: [[aFraction(A_ACCESS_X[0]), 'H'], [aFraction(A_ACCESS_X[2]), 'H'], [aFraction(A_ACCESS_X[6]), 'H'], [0.5, 'T']],
+    plainAt: [1, 3, 4, 5].map(i => aFraction(A_ACCESS_X[i])),
     press: { f0: 0.229, f1: 0.376, fromRow: 4 } },
   { seg: 7, id: 'X2', sector: '',  label: 'Vehicle access', sub: 'Buses · ambulances', kind: 'corner', open: true },
 ];
@@ -216,17 +236,17 @@ export const BLOCKS_PER = { side: 8, end: 5, corner: 2 };   // fallback only —
 
 // ─── PALETTE (ЦСКА) ───────────────────────────────────────────────────────────
 export const COL = {
-  seatRed:   0xd2171d,   // ЦСКА red seats
+  seatRed:   0xb51e29,   // deep red moulded shells in the reference photos
   seatWhite: 0xf1eee8,   // white lettering
-  seatPress: 0xd2171d,   // press seats: red like the rest (close-up photo), tucked under the red desks
-  seatAway:  0xd2171d,   // away section Б6–Б7: red seats within the mesh enclosure
+  seatPress: 0xb51e29,   // press seats: red like the rest, tucked under the red desks
+  seatAway:  0xb51e29,   // away section Б6–Б7: red seats within the mesh enclosure
   seatTaken: 0x9c9a97,   // taken seats go grey (block view)
   seatGrey:  0xb9b7b3,   // "seats go grey, yours stays orange"
   pick:      0xff7a1a,   // the orange of the choice (guide Ch.06)
   soldTint:  0x7d7a77,   // a sold-out stand / block lights grey instead of orange
-  tread:     0xa8a49b,   // precast concrete treads
-  riser:     0x8f8b82,   // darker risers
-  aisle:     0xf4f2ec,   // much lighter aisle steps — they draw the radial lines
+  tread:     0xb2b1ac,   // neutral precast concrete treads
+  riser:     0x969791,   // darker risers
+  aisle:     0xdeddd6,   // pale concrete stair edges
   soffit:    0x77736b,
   fascia:    0xdcd9d3,   // light pitch-side wall
   facade:    0x2a2c30,   // dark wall behind the louvres
@@ -237,10 +257,10 @@ export const COL = {
   backRed:   0xb3141f,   // red vertical slat cladding at the back of the stands (IPA visualization)
   rim:       0xf3f2ee,   // white facade rim
   roof:      0xe6e4de,   // off-white roof deck seen from above (aerial photo, Dec 2026)
-  roofUnder: 0xe4e6e8,   // light grey corrugated underside (real photos)
+  roofUnder: 0xd5d9dc,   // light grey corrugated underside (real photos)
   steel:     0xbfc3c8,   // light silver roof steel (photo from Г18: no dark trusses)
-  grass:     0x2f8f36,
-  grassDark: 0x267a2d,
+  grass:     0x456c2d,
+  grassDark: 0x3e612b,
   plaza:     0xd3cec2,
   road:      0x3a3835,
   tree:      0x2f6a2a,

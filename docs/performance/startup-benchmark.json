@@ -1,0 +1,131 @@
+{
+  "baseline": "cecc0fe",
+  "capturedAt": "2026-12-28T15:28:57.486Z",
+  "viewport": [
+    1280,
+    800
+  ],
+  "runs": 3,
+  "results": [
+    {
+      "scenario": "local",
+      "run": 1,
+      "phase": "before",
+      "firstViewMs": 1259,
+      "fullDetailMs": 1259,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "local",
+      "run": 1,
+      "phase": "after",
+      "firstViewMs": 790,
+      "fullDetailMs": 1399,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "local",
+      "run": 2,
+      "phase": "after",
+      "firstViewMs": 762,
+      "fullDetailMs": 1327,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "local",
+      "run": 2,
+      "phase": "before",
+      "firstViewMs": 1137,
+      "fullDetailMs": 1137,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "local",
+      "run": 3,
+      "phase": "before",
+      "firstViewMs": 1138,
+      "fullDetailMs": 1138,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "local",
+      "run": 3,
+      "phase": "after",
+      "firstViewMs": 772,
+      "fullDetailMs": 1359,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 1,
+      "phase": "before",
+      "firstViewMs": 8574,
+      "fullDetailMs": 8574,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 1,
+      "phase": "after",
+      "firstViewMs": 3489,
+      "fullDetailMs": 8908,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 2,
+      "phase": "after",
+      "firstViewMs": 3506,
+      "fullDetailMs": 8955,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 2,
+      "phase": "before",
+      "firstViewMs": 8554,
+      "fullDetailMs": 8554,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 3,
+      "phase": "before",
+      "firstViewMs": 8581,
+      "fullDetailMs": 8581,
+      "firstViewBytes": 7172149,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    {
+      "scenario": "10Mbps-80ms-4xCPU",
+      "run": 3,
+      "phase": "after",
+      "firstViewMs": 3415,
+      "fullDetailMs": 8902,
+      "firstViewBytes": 1646294,
+      "detailOK": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "capturedAt": "2026-12-28T14:06:55.546Z",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "loadedMs": 1875,
+  "model": {
+    "seats": 19640,
+    "blocks": 30,
+    "away": 1421,
+    "hospitalityChairs": 464,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  "metrics": [
+    {
+      "id": "plan",
+      "calls": 682,
+      "triangles": 5319667,
+      "geometries": 788,
+      "textures": 90,
+      "programs": 109,
+      "readbackFrameMedianMs": 9.4,
+      "readbackFrameMaxMs": 10.7
+    },
+    {
+      "id": "main-stand",
+      "calls": 321,
+      "triangles": 7798569,
+      "geometries": 788,
+      "textures": 90,
+      "programs": 112,
+      "readbackFrameMedianMs": 10.2,
+      "readbackFrameMaxMs": 10.7
+    },
+    {
+      "id": "corner-g-v",
+      "calls": 254,
+      "triangles": 7773082,
+      "geometries": 788,
+      "textures": 90,
+      "programs": 112,
+      "readbackFrameMedianMs": 8.8,
+      "readbackFrameMaxMs": 9.3
+    },
+    {
+      "id": "corner-v-b",
+      "calls": 265,
+      "triangles": 7773784,
+      "geometries": 788,
+      "textures": 90,
+      "programs": 112,
+      "readbackFrameMedianMs": 9.5,
+      "readbackFrameMaxMs": 10.8
+    },
+    {
+      "id": "aerial",
+      "calls": 799,
+      "triangles": 5355761,
+      "geometries": 788,
+      "textures": 90,
+      "programs": 112,
+      "readbackFrameMedianMs": 9.9,
+      "readbackFrameMaxMs": 11
+    }
+  ],
+  "errors": [],
+  "missing": []
+}

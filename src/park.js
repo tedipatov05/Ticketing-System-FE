@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { BHL, BHW, BCR, BOWL_DEPTH, COL } from './config.js';
 import { ovalPt, segLen } from './layout.js';
 import { sweep, path, ring, addDugoutCutouts } from './geometry.js';
-import { lin, lam } from './materials.js';
+import { lin, lam, std, concrete } from './materials.js';
+import { surface } from './surfaces.js';
 
 const D = BOWL_DEPTH;
 const OA = BHL + D, OB = BHW + D, OR = BCR + D;       // outer footprint of the facade (half-length, half-width, corner radius)
@@ -61,7 +62,10 @@ function weld(g) {                                    // merge coincident vertic
     let j = map.get(k); if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(P.getX(i), P.getY(i), P.getZ(i)); }
     idx.push(j);
   }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o;
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // ConeGeometry is indexed. Mapping just its vertex list discarded the triangle
+  // topology and produced torn conifers and fractional renderer triangle counts.
+  o.setIndex(g.index ? Array.from(g.index.array, i => idx[i]) : idx); return o;
 }
 function lumpy(detail, amp, seed) {                   // one unit blob, gently knobbly
   const g = weld(new THREE.IcosahedronGeometry(1, detail)), P = g.attributes.position;
@@ -91,18 +95,50 @@ function mergeTone(parts, yMin, yMax, dark = 0.6) {   // [geometry, matrix][] �
 const TM = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
 // a broadleaf crown of unit height (0 … 1) and unit radius, built like a cloud: a core of three masses,
 // a ring of smaller lumps round the middle, a few on top — so the outline is soft and irregular
+// Crossed branch cards keep leaf gaps and irregular silhouettes in the near park.
+// Placement remains procedural context; these are not surveyed individual trees.
 function broadleafCrown(seed, detail = 1) {
-  const r = rndOf(seed + 11), parts = [];
-  for (let k = 0; k < 3; k++) parts.push([lumpy(detail, 0.2, seed + k), TM((r() - 0.5) * 0.3, 0.42 + k * 0.14, (r() - 0.5) * 0.3, 0.62, 0.36, 0.62), 0.85]);
-  const n = 7;
-  for (let k = 0; k < n; k++) {
-    const a = k / n * Math.PI * 2 + r() * 0.5, rr = 0.6 + r() * 0.16, y = 0.3 + r() * 0.34, sz = 0.3 + r() * 0.14;
-    parts.push([lumpy(detail, 0.26, seed + k * 3.1), TM(Math.cos(a) * rr, y, Math.sin(a) * rr, sz, sz * 0.85, sz), 0.92 + r() * 0.12]);
+  const random = rndOf(seed + 11), position = [], normal = [], uv = [], color = [];
+  const count = detail ? 170 : 64;
+  for (let i = 0; i < count; i++) {
+    const az = random() * Math.PI * 2, y = 0.08 + random() * 0.9;
+    const radial = Math.sqrt(random()) * Math.sqrt(Math.max(0, 1 - ((y - 0.52) / 0.55) ** 2));
+    const centre = new THREE.Vector3(Math.cos(az) * radial * 0.88, y, Math.sin(az) * radial * 0.88);
+    const width = (detail ? 0.44 : 0.66) * (0.8 + random() * 0.5), height = width * 0.65;
+    const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler((random() - 0.5) * 1.8, random() * Math.PI * 2, (random() - 0.5) * 0.9));
+    const shade = (0.55 + y * 0.45) * (0.85 + random() * 0.25);
+    const n = new THREE.Vector3(centre.x * 0.35, 0.8, centre.z * 0.35).normalize();
+    for (const turn of [0, Math.PI / 2]) {
+      const q = rotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(UPV, turn));
+      const points = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z]) => new THREE.Vector3(x * width / 2, z * height / 2, 0).applyQuaternion(q).add(centre));
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        position.push(...points[k].toArray()); normal.push(...n.toArray());
+        uv.push(...[[0,0],[1,0],[1,1],[0,1]][k]); color.push(shade, shade, shade);
+      }
+    }
   }
-  for (let k = 0; k < 3; k++) { const a = r() * Math.PI * 2, rr = r() * 0.35; parts.push([lumpy(detail, 0.22, seed + 40 + k), TM(Math.cos(a) * rr, 0.78 + r() * 0.08, Math.sin(a) * rr, 0.3, 0.22, 0.3), 1.08]); }
-  return mergeTone(parts, 0.08, 1.02, 0.68);
+  const geometry = new THREE.BufferGeometry();
+  for (const [key, values, size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',color,3]])
+    geometry.setAttribute(key, new THREE.Float32BufferAttribute(values, size));
+  return geometry;
 }
-function bush(seed) { return mergeTone([[lumpy(1, 0.28, seed), new THREE.Matrix4()]], -1, 1, 0.62); }   // shrubs need the colour attribute too
+function foliageTexture() {
+  return canvasTex(256, 256, (g, w, h) => {
+    const random = rndOf(137); g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 190; i++) {
+      const angle = random() * Math.PI * 2, radius = Math.sqrt(random());
+      const x = w * (0.5 + Math.cos(angle) * radius * 0.43), y = h * (0.5 + Math.sin(angle) * radius * 0.39);
+      const length = 9 + random() * 14, width = 4 + random() * 7, tone = 145 + Math.floor(random() * 80);
+      g.save(); g.translate(x, y); g.rotate(angle + random());
+      g.fillStyle = 'rgb(' + tone + ',' + tone + ',' + tone + ')';
+      g.beginPath(); g.moveTo(-length / 2, 0);
+      g.quadraticCurveTo(0, -width, length / 2, 0); g.quadraticCurveTo(0, width, -length / 2, 0); g.fill();
+      g.strokeStyle = 'rgba(245,245,235,.15)'; g.lineWidth = 0.8;
+      g.beginPath(); g.moveTo(-length / 2,0); g.lineTo(length / 2,0); g.stroke(); g.restore();
+    }
+  });
+}
+function bush(seed) { return broadleafCrown(seed, 0).translate(0, -0.5, 0).scale(1, 2, 1); }
 function farCrown() { return mergeTone([[lumpy(1, 0.2, 3), TM(0, 0.55, 0, 0.9, 0.48, 0.9)]], 0.1, 1.03, 0.6); }
 // spruce: a stack of drooping, slightly ragged cones (unit height, unit radius at the bottom)
 function spruceCrown() {
@@ -123,7 +159,9 @@ function poplarCrown() {                              // tall narrow column, bui
 }
 
 // ── the whole park ───────────────────────────────────────────────────────────────
-export function buildPark(scene) {
+export function buildPark(parent) {
+  const scene = new THREE.Group(); scene.name = 'Park context — approximate layout';
+  scene.userData.accuracy = 'Procedural context; not a surveyed site plan'; parent.add(scene);
   const rnd = rndOf(99), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
   const keep = [];                                    // circles to keep free of trees: [x, z, r]
   const lines = [];                                   // polylines to keep free: { pts, hw }
@@ -150,13 +188,13 @@ export function buildPark(scene) {
   const groundGeo = new THREE.ShapeGeometry(addDugoutCutouts(groundShape)).rotateX(-Math.PI / 2);
   const groundPos = groundGeo.attributes.position, groundUv = groundGeo.attributes.uv;
   for (let i = 0; i < groundPos.count; i++) groundUv.setXY(i, (groundPos.getX(i) + EXT) / (2 * EXT), (EXT - groundPos.getZ(i)) / (2 * EXT));
-  const grass = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: groundTex }));
+  const grass = new THREE.Mesh(groundGeo, surface(new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.98 }), 'turf', { contrast: 0.85 }));
   grass.position.y = -0.03; grass.receiveShadow = true; scene.add(grass);
   const far = new THREE.Mesh(new THREE.RingGeometry(EXT * 0.98, 2600, 64).rotateX(-Math.PI / 2), lam(0x3c6a30));   // beyond the map: forest floor
   far.position.y = -0.04; scene.add(far);
 
   // plaza: light concrete round the facade
-  const plaza = new THREE.Mesh(ring(OA + 30, OB + 30, OR + 30, OA + 4, OB + 4, OR + 4, 0.04, 32), lam(0xc2bdb2));
+  const plaza = new THREE.Mesh(ring(OA + 30, OB + 30, OR + 30, OA + 4, OB + 4, OR + 4, 0.04, 32), surface(std(0xbcb9b1, 0.91), 'paving'));
   plaza.receiveShadow = true; scene.add(plaza);
 
   // the open areas, fixed first so the alleys break off at them: running track, fan zone, lawns
@@ -167,17 +205,12 @@ export function buildPark(scene) {
   const blocked = (p, m) => keep.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + m);
 
   // ── roads and alleys ──
-  const asphalt = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#4a4845'; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 2600; k++) { const v = 60 + Math.floor(Math.random() * 40); g.fillStyle = `rgb(${v},${v - 2},${v - 4})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
-  }, true);
-  const alleyTex = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#8c8984'; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 2600; k++) { const v = 120 + Math.floor(Math.random() * 40); g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
-  }, true);
-  const DS = { side: THREE.DoubleSide };            // the strips are wound either way round: draw both faces
-  const roadM = new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -2, ...DS });
-  const alleyM = new THREE.MeshLambertMaterial({ map: alleyTex, polygonOffset: true, polygonOffsetFactor: -2, ...DS });
+  // The two former canvas maps consumed 2 × 2,600 × 3 random samples here.
+  // Preserve that generator state so replacing textures cannot move roads or trees.
+  for (let sample = 0; sample < 15600; sample++) rnd();
+  const DS = { side: THREE.DoubleSide };
+  const roadM = surface(std(0x464746, 0.9, 0, { polygonOffset: true, polygonOffsetFactor: -2, ...DS }), 'asphalt');
+  const alleyM = concrete({ color: lin(0x8c8984), polygonOffset: true, polygonOffsetFactor: -2, ...DS });
   const curbM = lam(0xcfcac0, { polygonOffset: true, polygonOffsetFactor: -3, ...DS });
   const gravelM = lam(0xc9bc9c, { polygonOffset: true, polygonOffsetFactor: -2, ...DS });
   const lineM = new THREE.MeshBasicMaterial({ color: lin(0xe9e6dc), polygonOffset: true, polygonOffsetFactor: -4 });
@@ -228,16 +261,11 @@ export function buildPark(scene) {
   }
 
   // ── the main approach avenue (paved, straight, to the main entrance) ──
-  const pav = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#b4afa6'; g.fillRect(0, 0, w, h); g.fillStyle = '#99958d';
-    for (let y = 0; y < h; y += 16) { g.fillRect(0, y, w, 2); for (let x = (y / 16) % 2 ? 0 : 16; x < w; x += 32) g.fillRect(x, y, 2, 16); }
-  }, true);
   const a = ovalPt(ARCH_U, D + 19), nrm = new THREE.Vector3(a.nx, 0, a.nz), tan = new THREE.Vector3(-a.nz, 0, a.nx);
   const AV_LEN = 150, AV_W = 14, yaw = Math.atan2(a.nx, a.nz), qA = new THREE.Quaternion().setFromAxisAngle(UPV, yaw);
   const at = (off, dist, y = 0) => new THREE.Vector3(a.x + nrm.x * dist + tan.x * off, y, a.z + nrm.z * dist + tan.z * off);
   {
-    const t = pav.clone(); t.needsUpdate = true; t.repeat.set(AV_W / 2, AV_LEN / 2);
-    const av = new THREE.Mesh(new THREE.PlaneGeometry(AV_W, AV_LEN).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const av = new THREE.Mesh(new THREE.PlaneGeometry(AV_W, AV_LEN).rotateX(-Math.PI / 2), surface(std(0xb4b1a9, 0.91, 0, { polygonOffset: true, polygonOffsetFactor: -3 }), 'paving'));
     av.position.copy(at(0, AV_LEN / 2, 0.07)); av.rotation.y = yaw; av.receiveShadow = true; scene.add(av);
     lines.push({ pts: Array.from({ length: 40 }, (_, k) => at(0, k * AV_LEN / 39)), hw: AV_W / 2 + 6 });
   }
@@ -319,6 +347,9 @@ export function buildPark(scene) {
   // ── build the instanced trees ──
   const greens = [0x4f7a30, 0x46722d, 0x5f8a38, 0x557f33, 0x3d6430, 0x6c9440, 0x7a9e48, 0x386029, 0x8aa84e, 0x648a3c, 0x9aaf55].map(lin);
   const crownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const leafMap = foliageTexture();
+  const leafMat = new THREE.MeshLambertMaterial({ map: leafMap, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.08 });
+  leafMat.alphaToCoverage = true;
   const trunkMat = lam(0x76695c);                    // grey-brown bark
   const allT = [...trees.broad, ...trees.poplar, ...trees.spruce, ...trees.far];
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.38, 1, 7).translate(0, 0.5, 0), trunkMat, allT.length);
@@ -326,7 +357,7 @@ export function buildPark(scene) {
   trunk.instanceMatrix.needsUpdate = true; trunk.castShadow = true; scene.add(trunk);
   const crowns = (geo, list, colFn, sy = 0.62) => {
     if (!list.length) return;
-    const m = new THREE.InstancedMesh(geo, crownMat, list.length), q = new THREE.Quaternion();
+    const m = new THREE.InstancedMesh(geo, geo.attributes.uv ? leafMat : crownMat, list.length), q = new THREE.Quaternion();
     list.forEach((t, i) => {
       q.setFromAxisAngle(UPV, t.yaw);
       const y0 = t.ch ? t.clear : t.h * (1 - sy), hh = t.ch || t.h * sy;  // crown from y0 to the top
@@ -339,16 +370,15 @@ export function buildPark(scene) {
   // four broadleaf variants, so neighbouring crowns differ in shape
   const BV = [broadleafCrown(1), broadleafCrown(2), broadleafCrown(3), broadleafCrown(4)];
   BV.forEach((g, v) => crowns(g, trees.broad.filter((t, i) => i % 4 === v), pick, 0.76));
-  crowns(farCrown(), trees.far, pick, 0.74);
+  crowns(broadleafCrown(11, 0), trees.far, pick, 0.74);
   crowns(spruceCrown(), trees.spruce, (t, i) => lin(0x24402b).multiplyScalar(0.85 + 0.3 * hash(i, 9)), 0.9);
   crowns(poplarCrown(), trees.poplar, (t, i) => lin(0x5a7f36).multiplyScalar(0.9 + 0.2 * hash(i, 4)), 0.82);
 
   // ── street round the stadium (photos): walkway along the glass, the service road with curbs,
   //    mulch beds with young trees and shrubs, tall black lamp posts ──
-  const walk = pav.clone(); walk.needsUpdate = true;
   scene.add(new THREE.Mesh(sweep(path([[D + 3.4, 0.06], [D + 11.8, 0.06]], lin(0xffffff)).map(e => ({ ...e, uvScale: 2 })), { uv: true }),
-    new THREE.MeshLambertMaterial({ map: walk, vertexColors: true })));
-  scene.add(new THREE.Mesh(sweep(path([[D + 12, 0.07], [D + 19, 0.07]], lin(0xffffff)).map(e => ({ ...e, uvScale: 4 })), { uv: true }), new THREE.MeshLambertMaterial({ map: asphalt, vertexColors: true })));
+    surface(std(0xb4b1a9, 0.91, 0, { vertexColors: true }), 'paving')));
+  scene.add(new THREE.Mesh(sweep(path([[D + 12, 0.07], [D + 19, 0.07]], lin(0xffffff)).map(e => ({ ...e, uvScale: 4 })), { uv: true }), surface(std(0x464746, 0.9, 0, { vertexColors: true }), 'asphalt')));
   scene.add(new THREE.Mesh(sweep([[D + 11.75, D + 12.0], [D + 19.0, D + 19.25]].flatMap(([p, q]) => path([[p, 0.06], [p, 0.18], [q, 0.18], [q, 0.07]], lin(0xd2cec6)))),
     new THREE.MeshLambertMaterial({ vertexColors: true })));
   scene.add(new THREE.Mesh(sweep(path([[D + 8.6, 0.09], [D + 11.4, 0.09]], lin(0x5a4330))), new THREE.MeshLambertMaterial({ vertexColors: true })));
@@ -356,7 +386,7 @@ export function buildPark(scene) {
   const youngGeo = broadleafCrown(9);
   const tu = evenUs(D + 10, 9);
   const yT = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 2.6, 5), trunkMat, tu.length);
-  const yC = new THREE.InstancedMesh(youngGeo, crownMat, tu.length);
+  const yC = new THREE.InstancedMesh(youngGeo, leafMat, tu.length);
   tu.forEach((u, i) => {
     const p = ovalPt(u, D + 10);
     yT.setMatrixAt(i, M.makeTranslation(p.x, 1.3, p.z));
@@ -371,7 +401,7 @@ export function buildPark(scene) {
     lpP.setMatrixAt(i, M.makeTranslation(p.x, 4.5, p.z));
     const h = ovalPt(u, D + 9.8); lpH.setMatrixAt(i, M.compose(new THREE.Vector3(h.x, 8.95, h.z), q, new THREE.Vector3(1, 1, 1)));
   });
-  const shU = evenUs(D + 10, 2.4), shr = new THREE.InstancedMesh(bush(5), crownMat, shU.length);
+  const shU = evenUs(D + 10, 2.4), shr = new THREE.InstancedMesh(bush(5), leafMat, shU.length);
   shU.forEach((u, i) => { const p = ovalPt(u, D + 9.0 + (i % 3) * 0.8); shr.setMatrixAt(i, M.compose(new THREE.Vector3(p.x, 0.3, p.z), Q, new THREE.Vector3(1.1, 0.55, 1.1))); shr.setColorAt(i, lin(0x41702e).multiplyScalar(0.85 + 0.3 * hash(i, 2))); });
   [yT, yC, lpP, lpH, shr].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.castShadow = true; });
   scene.add(yT, yC, lpP, lpH, shr);
@@ -379,14 +409,14 @@ export function buildPark(scene) {
   // ── planting beds on the plaza in front of the main entrance (photo: rounded mulch beds with shrubs) ──
   {
     const bedM = lam(0x5b3f2c), bedG = new THREE.CylinderGeometry(1, 1, 0.16, 28);
-    const beds = [[-14, 30, 7, 4], [14, 30, 7, 4], [-24, 16, 5, 3.4], [24, 16, 5, 3.4], [0, 46, 5.5, 3.6]];
+    const beds = [[-14, 30, 7, 4], [14, 30, 7, 4], [-24, 16, 5, 3.4], [24, 16, 5, 3.4]];
     const sh = [];
     for (const [off, dist, rx, rz] of beds) {
       const b = new THREE.Mesh(bedG, bedM); b.position.copy(at(off, dist, 0.09)); b.scale.set(rx, 1, rz); b.rotation.y = yaw; b.receiveShadow = true; scene.add(b);
       for (let k = 0; k < 9; k++) { const aa = k / 9 * Math.PI * 2, rr = 0.55 * hash(k, off); sh.push(at(off + Math.cos(aa) * rx * rr, dist + Math.sin(aa) * rz * rr, 0.35)); }
     }
-    const shm = new THREE.InstancedMesh(bush(8), crownMat, sh.length);
-    sh.forEach((p, i) => { shm.setMatrixAt(i, M.compose(p, Q, new THREE.Vector3(0.9, 0.6, 0.9))); shm.setColorAt(i, (i % 4 ? lin(0x4c7a32) : lin(0x8a5a8a)).multiplyScalar(0.9 + 0.2 * hash(i, 3))); });
+    const shm = new THREE.InstancedMesh(bush(8), leafMat, sh.length);
+    sh.forEach((p, i) => { shm.setMatrixAt(i, M.compose(p, Q, new THREE.Vector3(0.9, 0.6, 0.9))); shm.setColorAt(i, lin(0x4c7a32).multiplyScalar(0.9 + 0.2 * hash(i, 3))); });
     shm.instanceMatrix.needsUpdate = true; shm.instanceColor.needsUpdate = true; shm.castShadow = true; scene.add(shm);
   }
 

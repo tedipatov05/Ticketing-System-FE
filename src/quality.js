@@ -1,10 +1,10 @@
 // ─── WEAK DEVICES ───────────────────────────────────────────────────────────────
-// The stadium itself is NEVER reduced: every device that can run it gets exactly the same lighting, shadows, reflections,
-// trees and seats. The only thing a weak device is spared is the opening flight over the park, which it plays as a recording
+// Every device uses the same layout, materials and lighting, with distance-based seat detail.
+// By default a weak device plays the opening flight as a recording
 // (assets/intro-*.mp4, see src/introvideo.js) while the stadium is built behind it.
 //
 // Weak = data saver on, a phone with little memory or few cores, or a computer with 2 cores / 2 GB.
-//     ?intro=video   plays the recording on any device         ?intro=live   always flies the opening live       ?intro=0   no opening at all
+//     ?intro=video plays the recording; ?intro=live flies live; ?intro=0 skips the flight
 
 function weak() {
   const nav = navigator, ua = nav.userAgent || '';
@@ -17,4 +17,7 @@ function weak() {
 }
 
 const param = new URLSearchParams(location.search).get('intro');
-export const Q = { video: param === 'video' || (param === null && !!weak()) };
+// Preserve automatic playback while previews and full detail load progressively.
+// ?intro=auto is an explicit alias for the default recorded/live device choice.
+export const Q = { intro: param !== '0',
+  video: param === 'video' || ((param === null || param === 'auto') && !!weak()) };

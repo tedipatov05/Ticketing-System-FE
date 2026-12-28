@@ -28,7 +28,7 @@ if (!chrome) { console.error('No Chrome found: set CHROME=/path/to/chrome'); pro
 const args = ['--enable-webgl', '--ignore-gpu-blocklist'];
 if (process.env.SOFTWARE_GL) args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
 const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args });
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp4': 'video/mp4' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp4': 'video/mp4', '.webp': 'image/webp' };
 fs.mkdirSync(path.join(ROOT, 'assets'), { recursive: true });
 
 for (const v of variants) {
@@ -44,6 +44,7 @@ for (const v of variants) {
   page.on('pageerror', e => console.error('page error:', e.message));
   await page.goto('http://stadium.test/index.html?intro=live', { waitUntil: 'load' });   // the live opening flight, at the best quality
   await page.waitForFunction(() => window.__stadium, { timeout: 300000 });
+  await page.evaluate(() => window.__stadium.startup.ready);
   // the real top bar stays live above the video, so it is not part of the picture
   await page.addStyleTag({ content: '#bar{display:none!important}' });
   const dur = await page.evaluate(() => { const S = window.__stadium; S.ctl.update = () => {}; return S.ctl.introLength(); });   // we step time ourselves

@@ -1,0 +1,18 @@
+{
+  "three": {
+    "version": "0.128.0",
+    "url": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+    "license": "MIT"
+  },
+  "es-module-shims": {
+    "version": "1.10.0",
+    "url": "https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js",
+    "license": "MIT"
+  },
+  "sha256": {
+    "three-r128.module.js": "af527c374b56b8688737a42d7fcea7cb8aaeb57a4e3c6da98b4dffd55bcc3514",
+    "three-LICENSE.txt": "7dddf7c5b8fd10ee654db8857d75d104b5557889aa5a91fc4ca545ea7c07062f",
+    "es-module-shims-1.10.0.js": "16cbbcf0cfc671e4f0233063a43a86dcb837966f519812c56af5d13d56c10390",
+    "es-module-shims-LICENSE.txt": "1fdec1aac505eee4dc4ea920432c66d2af22dbd718cdc2d4c0dd2742b8659db2"
+  }
+}

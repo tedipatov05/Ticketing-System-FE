@@ -23,10 +23,14 @@ try {
   const page = await browser.newPage(), errors = [];
   await page.setViewport({ width: 1500, height: 950, deviceScaleFactor: 1 });
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
     if (url.host !== 'stadium.test') return request.continue();
+    if (url.pathname === '/favicon.ico') return request.respond({ status: 204 });
     const file = path.resolve(ROOT, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
       return request.respond({ status: 404, body: '' });
@@ -38,10 +42,12 @@ try {
   assert(await page.evaluate(() => !!window.__stadium), 'Stadium failed to load');
   await page.addStyleTag({ content: '*{transition:none!important;animation:none!important} #boot{display:none!important}' });
   // Advance the existing camera controller explicitly; do not wait for hundreds of GPU frames.
+  await page.evaluate(() => window.__stadium.startup.ready);
   await page.evaluate(() => window.__stadium.renderer.setAnimationLoop(null));
   const settle = async () => {
     await page.evaluate(async () => {
       const S = window.__stadium;
+      await S.lighting.ready;
       for (let i = 0; i < 160; i++) { S.ctl.update(0.1); await Promise.resolve(); }
       if (S.ctl.busy()) throw Error('Camera did not settle');
       S.scene.updateMatrixWorld(true); S.renderer.shadowMap.needsUpdate = true; S.renderer.render(S.scene, S.camera);
@@ -73,9 +79,23 @@ try {
   await capture('01-overview');
   await drag(750, 680, 50, -310);
   await capture('02-exterior');
+  const lightingState = () => page.evaluate(() => {
+    const S = window.__stadium, lights = [], materials = new Map();
+    S.scene.traverse(o => {
+      if (o.isLight) lights.push([o.id, o.visible, o.intensity]);
+      for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) materials.set(m.id, m.envMapIntensity);
+    });
+    return { lights, materials: [...materials], exposure: S.renderer.toneMappingExposure, fog: S.scene.fog.color.toArray() };
+  });
+  const dayLighting = await lightingState();
   await click('#night-btn');
+  assert(await page.evaluate(() => {
+    const S = window.__stadium, banks = []; S.scene.traverse(o => { if (o.name === 'Roof floodlight') banks.push(o); });
+    return !S.scene.getObjectByName('Sun').visible && banks.length === 4 && banks.every(b => b.intensity > 0);
+  }), 'Night floodlights failed to switch on');
   await capture('03-night');
   await click('#night-btn');
+  assert.deepEqual(await lightingState(), dayLighting, 'Day lighting did not restore after night mode');
   await drag(800, 370, -50, 310);
   await clickSeat();
   assert.equal(await page.$eval('#hint', e => e.textContent), 'Pick a block');
@@ -117,9 +137,14 @@ try {
   await page.waitForSelector('#order.on');
   assert.equal(await page.$$eval('#order .oc', nodes => nodes.length), 3);
   await capture('09-order');
-  await click('#order [data-a="back"]');
-  await click('#cart [data-a="clear"]');
-  await click('#crumbs [data-l="stadium"]');
+  const bookedBefore = await page.evaluate(() => ({ regular: window.__stadium.L.seats.filter(s => s.sold).length, vip: window.__stadium.sky.chairs.filter(s => s.taken).length }));
+  await click('#order [data-a="ok"]');
+  await page.waitForSelector('#order.done');
+  const bookedAfter = await page.evaluate(() => ({ regular: window.__stadium.L.seats.filter(s => s.sold).length, vip: window.__stadium.sky.chairs.filter(s => s.taken).length }));
+  assert.equal(bookedAfter.regular - bookedBefore.regular, 3, 'Order did not reserve its seats');
+  assert.equal(bookedAfter.vip - bookedBefore.vip, 1, 'Order did not reserve its VIP chair');
+  await page.waitForFunction(() => !document.querySelector('#order').classList.contains('on'));
+  await settle();
 
   // Exercise both resized away blocks through the real picker, including the corner fan.
   await page.evaluate(async () => {
@@ -159,9 +184,12 @@ try {
     { name: '13-away-corner', eye: [-32,14,-47], target: [-73,8,-35], fov: 43 },
     { name: '14-sector-a-skyboxes', eye: [0,30,1], target: [0,6.5,-48], fov: 46 },
     { name: '15-premium-skybox-seats', eye: [19.5,10.25,-51], target: [17.55,9.16,-55.6], fov: 43 },
+    { name: '16-daylight-pitch', eye: [67,9,0], target: [0,6,0], fov: 66 },
+    { name: '17-night-pitch', eye: [67,9,0], target: [0,6,0], fov: 66, night: true },
   ]) {
-    await page.evaluate(view => {
+    await page.evaluate(async view => {
       const S = window.__stadium; S.roof.setOpacity(1); S.boards.visible = true;
+      await S.lighting.setNight(!!view.night);
       S.camera.position.set(...view.eye); S.camera.lookAt(...view.target); S.camera.fov = view.fov; S.camera.updateProjectionMatrix();
       S.renderer.shadowMap.needsUpdate = true; S.renderer.render(S.scene, S.camera);
     }, view);
@@ -169,7 +197,7 @@ try {
     console.log('Captured ' + view.name);
   }
   assert.deepEqual(errors, [], 'Browser errors');
-  console.log('15 screenshots refreshed; regular and away seat selection, VIP upgrade and order summary checked.');
+  console.log('17 screenshots refreshed; day/night restoration, regular and away seat selection, VIP upgrade and confirmed demo order checked.');
 } finally {
   await browser.close();
 }

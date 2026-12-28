@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import {
   PL, PW, TIERS, T1, COL, BOWL_DEPTH, BOWL_TOP, layoutFor, DUGOUT, DUGOUT_FRONT_Z,
-  SKY_SEG, A_SEG, A_ROWS, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE, AWAY_SECTION,
+  SKY_SEG, A_SEG, A_ROWS, A_TIER, tierFor, BAL_F, BAL_Y, N_BACK, VIP_LEVELS, CATER, STANDS, isOpenSeg, SECTOR_HW, AISLE_HW, wrapEd, OPEN_BACK_N, WRAPS, HOME_FENCE, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, aisleUs, segLen } from './layout.js';
-import { lin, std } from './materials.js';
+import { lin, std, concrete } from './materials.js';
+import { glazing } from './surfaces.js';
 const STEP = 1.0;
 const recessedEntrance = b => !b.tunnel;
 export const OPEN_BACK_FLOOR = 6.0;   // open back of Г: top of the concourse roof behind the parapet (= louvre underside)   // the roof's front slab sits this far behind the second slab edge
@@ -92,7 +93,7 @@ export function buildBowl(L) {
   // Cut the seating slab as well as the seats: these portals have an open, level throat.
   // All spectator entrances share this profile. Walls cover the small curved-edge allowance.
   const openings = L.voms.map(b => {
-    const rows = TIERS[b.tier].rows, d0 = rows[b.from].d, d1 = rows[b.to + 1].d;
+    const rows = tierFor(b.seg, b.tier).rows, d0 = rows[b.from].d, d1 = rows[b.to + 1].d;
     const du = (b.hw + 0.02) / segLen(Math.floor(b.u), (d0 + d1) / 2);
     return { u0: b.u - du, u1: b.u + du, d0, d1 };
   });
@@ -113,21 +114,23 @@ export function buildBowl(L) {
   const EN = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EN, T1, 0);
   EN.push(...path([[T1.dEnd, T1.yEnd], [N_BACK, T1.yEnd], [N_BACK, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], [jitter(cT, 99), lin(0x24252a), cS]));
-  const full = new THREE.Mesh(OPEN_BACK_N < 5 ? sweep(EN, { us: uSamples(28, OPEN_BACK_N, 5 - OPEN_BACK_N), openings }) : new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));   // closed-back stands (none left: Г, В, Б are open)
+  const full = new THREE.Mesh(OPEN_BACK_N < 5 ? sweep(EN, { us: uSamples(28, OPEN_BACK_N, 5 - OPEN_BACK_N), openings }) : new THREE.BufferGeometry(), concrete({ vertexColors: true }));   // closed-back stands (none left: Г, В, Б are open)
   // sectors Г and В (photos): OPEN back — the top row ends on a light walkway with a low white parapet,
   // then nothing up to the roof but columns; the trees show through the louvres
   const EG = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
   steps(EG, T1, 0);
   EG.push(...path([[T1.dEnd, T1.yEnd], [N_BACK + 0.6, T1.yEnd], [N_BACK + 0.6, T1.yEnd + 1.1], [N_BACK + 0.85, T1.yEnd + 1.1],
     [N_BACK + 0.85, OPEN_BACK_FLOOR], [BOWL_DEPTH + 3.6, OPEN_BACK_FLOOR]], [jitter(cT, 99), cW, cW, cW, lin(0x8f8c86)]));
-  grp.add(new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+  const openBowl = new THREE.Mesh(sweep(EG, { us: uSamples(28, 0, OPEN_BACK_N), openings }), concrete({ vertexColors: true }));
+  openBowl.name = 'Open stand concrete';
+  openBowl.castShadow = openBowl.receiveShadow = true; grp.add(openBowl);
 
   // ── sector А: lower seating, recessed catering windows, then two hospitality
   //    balconies with pale slab edges and dark lounges behind the outdoor chairs.
-  const lastA = T1.rows[A_ROWS - 1], dA = lastA.d + lastA.T, [L1, L2] = VIP_LEVELS;
+  const lastA = A_TIER.rows[A_ROWS - 1], dA = lastA.d + lastA.T, [L1, L2] = VIP_LEVELS;
   const cCarpet = lin(0x5c5354), cLounge = lin(0x141e21), cCeil = lin(0x30383b);
   const EA = [...path([[T1.d0, 0], [T1.d0, T1.y0]], cF)];
-  steps(EA, T1, 0, A_ROWS);
+  steps(EA, A_TIER, 0);
   const floorPts = (L, yBelow) => [
     [L.front, yBelow], [L.front, L.sill], [L.front + 0.22, L.sill], [L.front + 0.22, L.floor],
     [L.back, L.floor], [L.back, L.ceil],
@@ -147,7 +150,7 @@ export function buildBowl(L) {
   const benchOpenings = DUGOUT.bays.map(([x0, x1]) => ({
     u0: A_SEG + 0.5 + x0 / mainLength, u1: A_SEG + 0.5 + x1 / mainLength, d0: T1.d0, d1: T1.d0,
   }));
-  const main = new THREE.Mesh(sweep(EA, { us: uSamples(28, A_SEG, 1), openings: [...openings, ...benchOpenings] }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const main = new THREE.Mesh(sweep(EA, { us: uSamples(28, A_SEG, 1), openings: [...openings, ...benchOpenings] }), concrete({ vertexColors: true }));
 
   // ── the two open vehicle-access corners beside the main stand: concrete floor out to a
   //    dark back wall with the vehicle gate, deck above
@@ -159,12 +162,12 @@ export function buildBowl(L) {
   const EU = path([[N_BACK + 0.4, yDeck], [N_BACK + 0.4, BOWL_TOP]], lin(0xffffff)).map(e => ({ ...e, uvScale: 6 }));
   const EUc = path([[N_BACK + 0.4, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP]], cS);
   for (const seg of [0, 1, 2, 3, 4, 5, 6, 7].filter(isOpenSeg)) {
-    const m = new THREE.Mesh(sweep(EO, { us: uSamples(28, seg, 1) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    const m = new THREE.Mesh(sweep(EO, { us: uSamples(28, seg, 1) }), concrete({ vertexColors: true }));
     if (seg === 7) { m.name = 'Г / А vehicle passage'; m.material.color.copy(lin(0xbbbbb7)); }
     m.receiveShadow = true; grp.add(m);
     if (seg === 7) grp.add(buildOpenCornerBackdrop(seg, yDeck));
     else grp.add(new THREE.Mesh(sweep(EU, { us: uSamples(28, seg, 1), uv: true }), slatMat()));
-    grp.add(new THREE.Mesh(sweep(EUc, { us: uSamples(28, seg, 1) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+    grp.add(new THREE.Mesh(sweep(EUc, { us: uSamples(28, seg, 1) }), concrete({ vertexColors: true })));
     grp.add(buildCornerDeck(seg));
   }
 
@@ -173,10 +176,10 @@ export function buildBowl(L) {
   T1.rows.forEach(r => { fullOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
   fullOutline.push([N_BACK, T1.yEnd], [N_BACK, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
   const aOutline = [[T1.d0, 0], [T1.d0, T1.y0]];
-  T1.rows.slice(0, A_ROWS).forEach(r => { aOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
+  A_TIER.rows.forEach(r => { aOutline.push([r.d, r.y], [r.d + r.T, r.y]); });
   aOutline.push([CATER.front, lastA.y], [CATER.front, CATER.sill], [L1.front, CATER.ceil], [L1.front, L1.sill], [L2.front, L1.ceil], [L2.front, L2.sill],
     [L2.front + STEP, L2.ceil], [L2.front + STEP, BOWL_TOP], [BOWL_DEPTH + 3, BOWL_TOP], [BOWL_DEPTH + 3, 0]);
-  const capMat = new THREE.MeshStandardMaterial({ color: lin(COL.skyFascia), roughness: 0.85, side: THREE.DoubleSide });   // white end walls
+  const capMat = concrete({ color: lin(COL.skyFascia), side: THREE.DoubleSide });   // white end walls
   for (let seg = 0; seg < 8; seg++) {
     if (!isOpenSeg(seg)) continue;
     for (const [u, nb] of [[seg, (seg + 7) % 8], [seg + 1, (seg + 1) % 8]]) {   // both ends of the open corner
@@ -189,7 +192,7 @@ export function buildBowl(L) {
       if (seg === 7 && nb === A_SEG) {
         cap.material = std(0x24292d, 0.85); cap.name = 'Sector A dark hospitality end';
         const lower = [[T1.d0, 0], [T1.d0, T1.y0]];
-        T1.rows.slice(0, A_ROWS).forEach(r => lower.push([r.d, r.y], [r.d + r.T, r.y]));
+        A_TIER.rows.forEach(r => lower.push([r.d, r.y], [r.d + r.T, r.y]));
         lower.push([dA + 0.12, lastA.y], [dA + 0.12, 0]);
         const lg = new THREE.ShapeGeometry(new THREE.Shape(lower.map(([d, y]) => new THREE.Vector2(d, y)))), lp = lg.attributes.position;
         for (let i = 0; i < lp.count; i++) { const p = ovalPt(u + 0.00005, lp.getX(i)); lp.setXYZ(i, p.x, lp.getY(i), p.z); }
@@ -367,9 +370,21 @@ function placeBox(mesh, i, u, d, y, w, h, depth, M = new THREE.Matrix4()) {
 // stair aisles only at the entrances (photos): light nosings + half steps from the front row to
 // the back row, straight through the entrance opening
 function buildAisles(L) {
-  const list = [];
+  const list = [], mainRisers = [];
+  const addSteps = (u, r, rise, hw, main) => {
+    list.push([u, r.d + r.T / 2, r.y + 0.02, 2 * hw, 0.04, r.T]);
+    const divisions = main ? 3 : 2; // floor drawing: three 300 mm steps per А row
+    if (rise > 0.22) for (let k = 1; k < divisions; k++) {
+      const h = rise * k / divisions;
+      list.push([u, r.d + r.T * (k + 0.5) / divisions, r.y + h / 2,
+        2 * hw - 0.06, h, r.T / divisions]);
+    }
+    if (main && rise > 0.22) for (let k = 1; k <= divisions; k++)
+      mainRisers.push([u, r.d + r.T * k / divisions - 0.012,
+        r.y + rise * (k - 0.5) / divisions, 2 * hw - 0.06, rise / divisions - 0.02, 0.02]);
+  };
   for (const v of L.stairs) {
-    const t = TIERS[v.tier];
+    const t = tierFor(v.seg, v.tier);
     if (v.minRow > 0) {
       const r = t.rows[v.minRow - 1], rise = t.rows[v.minRow].y - r.y;
       // Half-rise from either corner podium onto its first seated row.
@@ -381,30 +396,28 @@ function buildAisles(L) {
       if (L.voms.some(b => recessedEntrance(b) && b.tier === v.tier && Math.abs(b.u - v.u) < 1e-6 && i >= b.from && i <= b.to)) return;
       const hw = AISLE_HW;
       const n = t.rows[i + 1], rise = n ? n.y - r.y : 0;
-      list.push([v.u, r.d + r.T / 2, r.y + 0.02, 2 * hw, 0.04, r.T]);                              // tread nosing
-      if (rise > 0.22) list.push([v.u, r.d + r.T * 0.75, r.y + rise / 4, 2 * hw - 0.06, rise / 2, r.T / 2]); // half step
+      addSteps(v.u, r, rise, hw, v.seg === A_SEG);
     });
   }
   // bare flights on both sides of an entrance mouth (corner photo): light treads + half steps, from the
   // entrance's rows up one row, each as wide as the entrance's side walls are far apart
   for (const f of L.flanks) {
-    const t = TIERS[f.tier];
+    const t = tierFor(Math.floor(f.u), f.tier);
     for (let i = f.from; i <= f.to && i < t.rows.length; i++) {
       const r = t.rows[i], n = t.rows[i + 1], rise = n ? n.y - r.y : 0, u = f.u + f.off / segLen(Math.floor(f.u), r.d + r.T / 2);
-      list.push([u, r.d + r.T / 2, r.y + 0.02, 2 * f.hw, 0.04, r.T]);
-      if (rise > 0.22) list.push([u, r.d + r.T * 0.75, r.y + rise / 4, 2 * f.hw - 0.06, rise / 2, r.T / 2]);
+      addSteps(u, r, rise, f.hw, Math.floor(f.u) === A_SEG);
     }
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std(COL.aisle, 0.85), list.length);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), concrete({ color: lin(COL.aisle) }), list.length);
   mesh.name = 'Stair treads';
   list.forEach((a, i) => placeBox(mesh, i, ...a));
   mesh.instanceMatrix.needsUpdate = true;
   mesh.receiveShadow = true;
   const grp = new THREE.Group(); grp.name = 'Spectator stair aisles'; grp.add(mesh);
   // the photo's flights read as white treads with RED risers: a thin red plate on the front of every step and half step
-  const rs = [];
+  const rs = [...mainRisers];
   for (const [u, d, y, w, h, dep] of list) {
-    if (h <= 0.05) continue;
+    if (h <= 0.05 || Math.floor(u) === A_SEG) continue;
     rs.push([u, d - dep / 2 - 0.012, y, w, h - 0.02, 0.02]);
     rs.push([u, d + dep / 2 - 0.012, y + h, w, h - 0.02, 0.02]);
   }
@@ -785,10 +798,10 @@ function buildCatering() {
 
 // ─── PRESS TRIBUNE (А3–А4, rows 5–14 of the zone in config) ──────────────────────────
 // A long red desk on every other row with the press seats tucked under its back edge (close-up photo),
-// a modesty panel to the tread, a laptop + a little lamp per two places, a "ПРЕСА · PRESS" sign.
+// a modesty panel to the tread. Portable equipment is not part of the reconstruction.
 function buildPressDesks(L) {
-  const grp = new THREE.Group(), M = new THREE.Matrix4(), rows = T1.rows;
-  const tops = [], panels = [], laptops = [], screens = [], lamps = [];
+  const grp = new THREE.Group(), M = new THREE.Matrix4(), rows = A_TIER.rows;
+  const tops = [], panels = [];
   const byRow = {};
   for (const s of L.seats) if (s.press) (byRow[s.ri] ??= []).push(s);
   for (const [riS, list] of Object.entries(byRow)) {
@@ -803,12 +816,6 @@ function buildPressDesks(L) {
       const dTop0 = f.d + 0.3, dTop1 = r.d + 0.3, yTop = r.y + 0.74;
       tops.push([uc, (dTop0 + dTop1) / 2, yTop, w, 0.06, dTop1 - dTop0]);
       panels.push([uc, dTop0 + 0.02, (f.y + yTop) / 2, w, yTop - f.y, 0.05]);
-      for (let k = 0; k + 1 < run.length; k += 2) {
-        const u = run[k].u;
-        laptops.push([u, dTop1 - 0.45, yTop + 0.04, 0.36, 0.02, 0.26]);
-        screens.push([u, dTop1 - 0.6, yTop + 0.16, 0.36, 0.24, 0.02]);
-        if (k % 4 === 0 && run[k + 1]) lamps.push([run[k + 1].u, dTop0 + 0.12, yTop + 0.12, 0.08, 0.22, 0.08]);
-      }
     }
   }
   // the sign on the front wall below the press zone
@@ -824,9 +831,6 @@ function buildPressDesks(L) {
   const mk = (list, mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length); list.forEach((a, i) => placeBox(m, i, ...a, M)); m.instanceMatrix.needsUpdate = true; m.castShadow = true; grp.add(m); };
   mk(tops, std(0xc8102e, 0.45));                                    // red worktops (ЦСКА red)
   mk(panels, std(0xa50d26, 0.6));                                   // red modesty panels, a shade darker
-  mk(laptops, std(0x2a2c30, 0.4, 0.5));                             // laptop bases
-  mk(screens, new THREE.MeshBasicMaterial({ color: lin(0x8fb4d6) })); // lit laptop screens
-  mk(lamps, std(0x1b1c1f, 0.5, 0.4));                               // desk lamps / microphones
   return grp;
 }
 
@@ -881,7 +885,7 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals();
-  const wm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }));
+  const wm = new THREE.Mesh(g, concrete({ vertexColors: true, side: THREE.DoubleSide }));
   wm.name = g0 === 0 ? 'Г corner seating treads' : 'Б corner seating treads';
   wm.castShadow = wm.receiveShadow = true; grp.add(wm);
 
@@ -907,7 +911,7 @@ function buildGWrap(w, L) {            // w.side −1: the stand's start meets t
   const wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
   wg.setIndex(wi); wg.computeVertexNormals();
-  const wall = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }));
+  const wall = new THREE.Mesh(wg, concrete({ vertexColors: true, side: THREE.DoubleSide }));
   wall.name = 'Raking concrete wall';
   wall.castShadow = wall.receiveShadow = true; grp.add(wall);
   // a steel handrail up the diagonal stair
@@ -1045,10 +1049,10 @@ function buildVomitories(L) {
   const panel = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std(0xd2171d, 0.6), signed.length);
   panel.name = 'Spectator entrance signs';
   panel.userData.entrances = signed.map(b => ({ u: b.u, sector: b.seg, number: num.get(b) }));
-  const portalRails = [], cheekMat = new THREE.MeshStandardMaterial({ color: lin(COL.rim), roughness: 0.75 });
+  const portalRails = [], cheekMat = concrete({ color: lin(COL.rim) });
   const portalFloor = std(0x9da5aa, 0.9), portalRed = std(0xb91022, 0.6);
   spectatorVoms.forEach((b, k) => {
-    const t = TIERS[b.tier], rf = t.rows[b.from], rt = t.rows[b.to + 1] || t.rows[b.to];
+    const t = tierFor(b.seg, b.tier), rf = t.rows[b.from], rt = t.rows[b.to + 1] || t.rows[b.to];
     const y0 = t.rows[b.from - 1].y, y1 = rt.y - 0.02, d0 = rf.d, d1 = rt.d;
     const recessed = recessedEntrance(b);
     placeBox(mouth, k, b.u, recessed ? d1 - 0.03 : (d0 + d1) / 2, (y0 + y1) / 2, 2 * b.hw, y1 - y0, recessed ? 0.06 : d1 - d0, M);
@@ -1090,7 +1094,7 @@ function buildVomitories(L) {
     }
   });
   signed.forEach((b, k) => {
-    const t = TIERS[b.tier], rf = t.rows[b.from], rt = t.rows[b.to + 1] || t.rows[b.to], y1 = rt.y - 0.02, w = 2 * b.hw + 0.04;
+    const t = tierFor(b.seg, b.tier), rf = t.rows[b.from], rt = t.rows[b.to + 1] || t.rows[b.to], y1 = rt.y - 0.02, w = 2 * b.hw + 0.04;
     const signD = rt.d - 0.15;
     placeBox(panel, k, b.u, signD, y1 + 0.65, w, 1.3, 0.3, M);
     const c = ovalPt(b.u, signD - 0.16), tv = tang(b.u, signD), C = new THREE.Vector3(c.x, 0, c.z), j = order.indexOf(b);
@@ -1113,9 +1117,9 @@ function buildVomitories(L) {
   }
   // The players' passage cuts through the front rows, with white cheeks and a dark rear opening.
   for (const b of vb.filter(v => v.tunnel)) {
-    const t = TIERS[b.tier], rearD = t.rows[b.to + 1].d, yTop = t.rows[b.to + 1].y - 0.02, w = 2 * b.hw;
+    const t = tierFor(b.seg, b.tier), rearD = t.rows[b.to + 1].d, yTop = t.rows[b.to + 1].y - 0.02, w = 2 * b.hw;
     const passage = new THREE.Group(); passage.name = 'Players tunnel passage'; grp.add(passage);
-    const wallMat = std(0xc9cdce, 0.86), railMat = std(0xc0c5c8, 0.4, 0.65);
+    const wallMat = concrete({ color: lin(0xc9cdce) }), railMat = std(0xc0c5c8, 0.4, 0.65);
     const piece = (name, width, height, depth, u, d, y, material) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material); mesh.name = name;
       placeOne(mesh, u, d, y); mesh.castShadow = mesh.receiveShadow = true; passage.add(mesh);
@@ -1141,14 +1145,14 @@ function buildSkyGlass() {                         // glass only along sector А
   grp.name = 'Hospitality glazing';
   const windows = new THREE.Mesh(sweep([CATER, ...VIP_LEVELS].flatMap(L =>
     path([[L.glass, Math.max(L.floor + 0.05, L.sill)], [L.glass, L.ceil - (L.k >= 0 ? 0.85 : 0.12)]], lin(0xffffff))), us),
-    std(0x7598ad, 0.055, 0.82, { transparent: true, opacity: 0.87, vertexColors: true, depthWrite: false, envMapIntensity: 1.25 }));
+    glazing(0x1c2b29, 0.85, { vertexColors: true, envMapIntensity: 2.0, reflectivity: 0.85 }));
   windows.name = 'Dark hospitality windows'; grp.add(windows);
   const spandrels = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.glass - 0.025, L.ceil - 0.85], [L.glass - 0.025, L.ceil]], lin(0xffffff))), us), std(0x252c33, 0.72, 0.25, { vertexColors: true }));
   spandrels.name = 'Hospitality dark spandrels'; grp.add(spandrels);
   const rail = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.front + 0.12, L.sill], [L.front + 0.12, L.floor + 1.1]], lin(0xffffff))), us),
-    std(0xa3c5d7, 0.055, 0.25, { transparent: true, opacity: 0.24, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
+    glazing(0xccdad4, 0.14, { vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.0 }));
   rail.name = 'Clear balcony balustrades'; grp.add(rail);
   const frosted = new THREE.Mesh(sweep(VIP_LEVELS.flatMap(L =>
     path([[L.front + 0.095, L.sill], [L.front + 0.095, L.floor + 0.43]], lin(0xffffff))), us),

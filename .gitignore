@@ -1,5 +1,8 @@
 # Reference documents (large, not part of the app)
 *.pdf
+# These two drawings are the inputs to the reproducible architectural review.
+!docs/plans/sources/BULGARIAN-ARMY-STADIUM-SITE-PLAN.pdf
+!docs/plans/sources/BULGARIAN-ARMY-STADIUM-FLOOR-PLAN.pdf
 
 # OS / editor
 .DS_Store

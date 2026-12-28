@@ -1,0 +1,68 @@
+{
+  "license": "CC0 1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "accessed": "2026-12-28",
+  "assets": [
+    {
+      "id": "concrete_wall_006",
+      "name": "concrete",
+      "url": "https://polyhaven.com/a/concrete_wall_006",
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Charlotte Baglioni": "Photography"
+      }
+    },
+    {
+      "id": "clean_asphalt",
+      "name": "asphalt",
+      "url": "https://polyhaven.com/a/clean_asphalt",
+      "authors": {
+        "Dimitrios Savva": "All"
+      }
+    }
+  ],
+  "files": [
+    {
+      "name": "concrete",
+      "kind": "Diffuse",
+      "size": 769415,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_diff_1k.jpg",
+      "md5": "62ac61307a3321ecec26e1abd045f2ab"
+    },
+    {
+      "name": "concrete",
+      "kind": "Rough",
+      "size": 255004,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_rough_1k.jpg",
+      "md5": "660e38696f8c92d1585b17b7cc01cc06"
+    },
+    {
+      "name": "concrete",
+      "kind": "Displacement",
+      "size": 380534,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_disp_1k.jpg",
+      "md5": "46f33ec663bbd723d080800ca0f69192"
+    },
+    {
+      "name": "asphalt",
+      "kind": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_diff_1k.jpg",
+      "md5": "7edccb95cbf72e63889baade8455f9e5",
+      "size": 697630
+    },
+    {
+      "name": "asphalt",
+      "kind": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_rough_1k.jpg",
+      "md5": "4238f2eab76530f4b0c66ddb929b142d",
+      "size": 641634
+    },
+    {
+      "name": "asphalt",
+      "kind": "Displacement",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_disp_1k.jpg",
+      "md5": "09a6a3885f7d4610ebd0a357fe47403e",
+      "size": 379692
+    }
+  ]
+}

@@ -11,11 +11,14 @@ import * as THREE from 'three';
 import {
   PL, PW, BHL, BHW, BCR, T1, BOWL_TOP, BOWL_DEPTH, COL, DUGOUT, DUGOUT_FRONT_Z, PLAYER_TUNNEL,
   SKY_SEG, VIP_TAKEN, N_BACK, A_SEG, CATER, VIP_LEVELS, VIP_SEAT_ROWS, VIP_CENTRAL, SKY_PER_LEVEL, isOpenSeg, STANDS,
-  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF_LIFT, OPEN_BACK_N, AWAY_SECTION,
+  ROOF_DO, ROOF_DI, ROOF_YO, ROOF_YI, ROOF, roofHeight, roofBottomChord, OPEN_BACK_N, AWAY_SECTION,
 } from './config.js';
 import { ovalPt, segLen, skyboxes, skyboxSeats } from './layout.js';
 import { sweep, path, rrS, ring, beamMatrix, uSamples } from './geometry.js';
-import { lin, lam, std, basic } from './materials.js';
+import { lin, lam, std, basic, concrete as precast } from './materials.js';
+import { surface, glazing, seatContact } from './surfaces.js';
+import { crestTexture as crestTex, drawCrest } from './branding.js';
+import { batchStaticConstruction, cachedReflection } from './scene-utils.js';
 
 const D = BOWL_DEPTH;
 const UPV = new THREE.Vector3(0, 1, 0);
@@ -38,7 +41,7 @@ function mergeGeos(list) {
   for (const s of list) {
     for (const k of Object.keys(A)) A[k].push(...s.attributes[k].array);
     for (const i of s.index.array) I.push(i + base);
-    base += s.attributes.position.count;
+    base += s.attributes.position.count; s.dispose();
   }
   for (const k of Object.keys(A)) g.setAttribute(k, new THREE.Float32BufferAttribute(A[k], 3));
   g.setIndex(I);
@@ -72,48 +75,29 @@ function canvasTex(w, h, draw) {
 const RIBBON_ASPECT = 8;
 const RIBBON = { d: N_BACK - 0.06, bottom: BOWL_TOP - 1.5, height: 2.45, depth: 0.32 };
 function matchDisplayMaterial(scoreboard = false) {
-  const crest = crestTex().image;
-  const texture = canvasTex(scoreboard ? 1600 : 2048, scoreboard ? 1000 : 256, (g, w, h) => {
+  // The ribbon's club name and line motif are visible in both corner photographs.
+  // The scoreboard uses an idle club slide: no invented opponent, league badge or score.
+  const texture = canvasTex(scoreboard ? 1280 : 2048, scoreboard ? 800 : 256, (g, w, h) => {
     const bg = g.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#970a24'); bg.addColorStop(0.5, '#e22136'); bg.addColorStop(1, '#950b22');
+    bg.addColorStop(0, '#b31c22'); bg.addColorStop(0.55, '#d52c24'); bg.addColorStop(1, '#a91520');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    for (let i = -1; i < 7; i++) {
-      g.fillStyle = i % 2 ? 'rgba(55,0,15,.13)' : 'rgba(255,120,130,.07)';
-      g.beginPath(); g.moveTo(i * w / 5, 0); g.lineTo((i + 1) * w / 5, 0);
-      g.lineTo((i + 0.2) * w / 5, h); g.lineTo((i - 0.8) * w / 5, h); g.closePath(); g.fill();
-    }
     if (scoreboard) {
-      g.drawImage(crest, 55, 165, 415, 415); g.drawImage(crest, w - 470, 165, 415, 415);
-      // Two separate dark number panels and the white full-time clock, as photographed.
-      for (const [x, digit] of [[w / 2 - 294, '3'], [w / 2 + 36, '0']]) {
-        g.fillStyle = '#b09877'; g.fillRect(x - 6, 267, 264, 353);
-        g.fillStyle = '#24262a'; g.fillRect(x, 273, 252, 341);
-        g.fillStyle = '#f7f7f3'; g.font = '900 318px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(digit, x + 126, 461);
-      }
-      g.fillStyle = '#e1c093'; g.fillRect(w / 2 - 10, 405, 20, 24); g.fillRect(w / 2 - 10, 458, 20, 24);
-      g.fillStyle = '#b69353'; g.fillRect(w / 2 - 202, 677, 404, 32);
-      g.fillStyle = '#f8f4ef'; g.fillRect(w / 2 - 223, 724, 446, 154);
-      g.fillStyle = '#a50d29'; g.font = '900 135px Arial, sans-serif'; g.fillText('90:00', w / 2, 808);
-      g.fillStyle = '#d4b24e'; g.beginPath(); g.moveTo(w / 2 - 49, 64); g.lineTo(w / 2 + 49, 64);
-      g.lineTo(w / 2 + 45, 154); g.lineTo(w / 2, 181); g.lineTo(w / 2 - 45, 154); g.closePath(); g.fill();
-      g.fillStyle = '#20272b'; g.fillRect(w / 2 - 40, 72, 80, 65);
-      g.fillStyle = '#f1d171'; g.font = 'bold 22px Arial'; g.fillText('ЛИГА', w / 2, 105);
+      drawCrest(g, w * 0.36, h * 0.12, w * 0.28, h * 0.62);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '700 66px Arial, sans-serif'; g.fillText('ЦСКА СОФИЯ', w / 2, h * 0.87);
     } else {
-      g.fillStyle = 'rgba(255,237,239,.85)'; g.fillRect(0, 13, w, 4); g.fillRect(0, h - 17, w, 4);
-      g.drawImage(crest, 110, 13, 230, 230);
-      g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '900 148px Arial, sans-serif';
-      g.fillStyle = '#60071c'; g.fillText('ЦСКА СОФИЯ', 391, 145, 1210);
-      g.fillStyle = '#ffffff'; g.fillText('ЦСКА СОФИЯ', 384, 137, 1210);
-      for (const [x, y, length] of [[1650, 60, 350], [1730, 75, 318], [1600, 182, 340], [1700, 198, 348], [0, 85, 88]]) {
-        g.fillStyle = 'rgba(255,232,235,.7)'; g.fillRect(x, y, length, 4);
+      drawCrest(g, 105, 18, 188, 220);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.font = '700 153px Arial, sans-serif';
+      g.save(); g.translate(330, 134); g.scale(0.82, 1); g.fillText('ЦСКА СОФИЯ', 0, 0); g.restore();
+      for (const [x, y, length] of [[1500, 48, 400], [1640, 70, 390], [1470, 181, 390], [1630, 205, 380], [0, 84, 82]]) {
+        g.fillStyle = 'rgba(255,233,222,.55)'; g.fillRect(x, y, length, 3);
       }
     }
-    // Subtle diode pattern: the graphics remain legible once the texture is mipmapped.
-    g.fillStyle = 'rgba(0,0,0,.045)';
+    g.fillStyle = 'rgba(0,0,0,.055)';
     for (let y = 1; y < h; y += 4) for (let x = 1; x < w; x += 4) g.fillRect(x, y, 1, 1);
   });
-  texture.name = scoreboard ? 'CSKA 3:0 at 90:00' : 'ЦСКА СОФИЯ ribbon artwork';
+  texture.name = scoreboard ? 'Club identity — demo idle display' : 'ЦСКА СОФИЯ reference ribbon';
   texture.wrapS = scoreboard ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
 }
@@ -179,9 +163,9 @@ function buildLedRibbon() {
 function buildDugouts() {
   const group = new THREE.Group(); group.name = 'Recessed reserve benches';
   const { bays, seatRuns, floorY, slabTop, slabThickness, backZ, coverFrontZ, floorFrontZ, stepDepth, steps } = DUGOUT;
-  const concrete = std(0xd2d2ce, 0.88), fascia = std(0xbfc2c4, 0.65, 0.15);
+  const concrete = precast({ color: lin(0xd2d2ce) }), fascia = std(0xbfc2c4, 0.65, 0.15);
   const soffit = std(0x64212a, 0.86), silver = std(0xb8bec1, 0.42, 0.65);
-  const red = std(0xb50824, 0.65), cushion = std(0xce1230, 0.78);
+  const red = surface(std(0xb50824, 0.42), 'plastic'), cushion = surface(std(0xce1230, 0.68), 'upholstery');
   const turfTex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#347039'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 14000; i++) {
@@ -351,49 +335,51 @@ export function buildPitch(scene) {
   });
   const apronShape = new THREE.Shape(contour);
   const apron = new THREE.Mesh(new THREE.ShapeGeometry(apronShape, 24).rotateX(-Math.PI / 2),
-    lam(0x2a7d30));
+    surface(std(COL.grassDark, 0.96), 'turf'));
+  apron.name = 'Grass apron';
   apron.position.y = 0.005; apron.receiveShadow = true; scene.add(apron);
 
-  // pitch with mowing stripes drawn into one texture (no z-fighting strips)
-  const tex = canvasTex(2048, 1365, (g, w, h) => {
-    const n = 18;
-    for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#2c8a34' : '#34a03c'; g.fillRect(i * w / n, 0, w / n + 1, h); }
-    const sx = w / (PL + 6), ox = 3 * sx, oy = 3 * sx, L = PL * sx, W = PW * sx;
-    g.strokeStyle = '#f4f7f2'; g.lineWidth = 0.12 * sx * 1.4;
-    g.strokeRect(ox, oy, L, W);
-    g.beginPath(); g.moveTo(ox + L / 2, oy); g.lineTo(ox + L / 2, oy + W); g.stroke();
-    g.beginPath(); g.arc(ox + L / 2, oy + W / 2, 9.15 * sx, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#f4f7f2'; g.beginPath(); g.arc(ox + L / 2, oy + W / 2, 0.3 * sx, 0, Math.PI * 2); g.fill();
-    [0, 1].forEach(e => {
-      const x = e ? ox + L : ox, s = e ? -1 : 1;
-      g.strokeRect(e ? x - 16.5 * sx : x, oy + W / 2 - 20.16 * sx, 16.5 * sx, 40.32 * sx);
-      g.strokeRect(e ? x - 5.5 * sx : x, oy + W / 2 - 9.16 * sx, 5.5 * sx, 18.32 * sx);
-      g.beginPath(); g.arc(x + s * 11 * sx, oy + W / 2, 0.3 * sx, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(x + s * 11 * sx, oy + W / 2, 9.15 * sx, e ? Math.PI - 0.93 : -0.93, e ? Math.PI + 0.93 : 0.93); g.stroke();
-    });
-  });
+  // Markings are evaluated in metres; detail stays sharp without a giant colour atlas.
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PL + 6, PW + 6).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ map: tex }));
+    surface(std(0x41692d, 0.96), 'turf', { pitch: true }));
+  pitch.name = 'Playing surface';
   pitch.position.y = 0.02; pitch.receiveShadow = true; scene.add(pitch);
 
-  // goals with nets
-  const postMat = std(0xffffff, 0.5), net = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  // Open woven goal nets: fine white cords, with grass visible through the cells.
+  const postMat = std(0xeeefea, 0.48);
+  const netTex = canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1.5, h); g.fillRect(0, 0, w, 1.5);
+  });
+  netTex.encoding = THREE.LinearEncoding;
+  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+  const netPanel = (width, height) => {
+    const map = netTex.clone(); map.repeat.set(width / 0.12, height / 0.12); map.needsUpdate = true;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), std(0xffffff, 0.9, 0,
+      { alphaMap: map, transparent: true, alphaTest: 0.06, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.name = 'Woven goal net'; mesh.receiveShadow = true; return mesh;
+  };
   [-1, 1].forEach(s => {
     const gx = s * PL / 2, g = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 7.44), postMat); bar.position.set(gx, 2.44, 0); g.add(bar);
-    [-3.66, 3.66].forEach(z => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.44, 0.12), postMat); p.position.set(gx, 1.22, z); g.add(p); });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(7.32, 2.44), net); back.position.set(gx + s * 2, 1.22, 0); back.rotation.y = Math.PI / 2; g.add(back);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(2, 7.32), net); top.rotation.set(-Math.PI / 2, 0, Math.PI / 2); top.position.set(gx + s, 2.44, 0); g.add(top);
-    g.traverse(o => o.castShadow = true);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 7.44, 16).rotateX(Math.PI / 2), postMat);
+    bar.position.set(gx, 2.44, 0); bar.castShadow = true; g.add(bar);
+    [-3.66, 3.66].forEach(z => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.44, 16), postMat);
+      p.position.set(gx, 1.22, z); p.castShadow = true; g.add(p);
+      const side = netPanel(2, 2.44); side.position.set(gx + s, 1.22, z); g.add(side);
+    });
+    const back = netPanel(7.32, 2.44); back.position.set(gx + s * 2, 1.22, 0); back.rotation.y = Math.PI / 2; g.add(back);
+    const top = netPanel(2, 7.32); top.rotation.x = -Math.PI / 2; top.position.set(gx + s, 2.44, 0); g.add(top);
     scene.add(g);
   });
 
   // LED advertising boards around the pitch, ЦСКА red
-  const ad = canvasTex(1024, 64, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d0142e'); gr.addColorStop(1, '#8a0c1d');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#fff'; g.font = '900 40px Arial Black, Arial, sans-serif'; g.textBaseline = 'middle';
-    g.fillText('★ ЦСКА СОФИЯ', 30, h / 2 + 2); g.fillText('★ ЦСКА 1948', 560, h / 2 + 2);
+  // Unscheduled boards show a neutral club identity, with no invented sponsor campaign.
+  const ad = canvasTex(1024, 128, (g, w, h) => {
+    g.fillStyle = '#171b1e'; g.fillRect(0, 0, w, h);
+    drawCrest(g, 32, 8, 85, 112);
+    g.fillStyle = '#f0efeb'; g.font = '700 64px Arial, sans-serif'; g.textBaseline = 'middle';
+    g.fillText('ЦСКА СОФИЯ', 152, h / 2 + 2);
   });
   ad.wrapS = THREE.RepeatWrapping;
   // Sector А has open technical areas, so its advertising stops outside the benches and tunnel.
@@ -402,8 +388,9 @@ export function buildPitch(scene) {
   const boards = [[-(end + clear) / 2, -(PW / 2 + 4.2), end - clear, 0],
     [0, PW / 2 + 4.2, PL + 6, Math.PI], [PL / 2 + 4.5, 21.5, 29, -Math.PI / 2], [-(PL / 2 + 4.5), 0, PW + 4, Math.PI / 2]];
   for (const [x, z, len, ry] of boards) {
-    const t = ad.clone(); t.needsUpdate = true; t.repeat.set(len / 26, 1);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.2), [lam(0x222222), lam(0x222222), lam(0x222222), lam(0x222222), new THREE.MeshBasicMaterial({ map: t }), lam(0x222222)]);
+    const t = ad.clone(); t.needsUpdate = true; t.repeat.set(len / 7.2, 1);
+    const casing = std(0x20252a, 0.8);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.2), [casing, casing, casing, casing, new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), casing]);
     m.name = 'Pitch advertising board'; m.position.set(x, 0.45, z); m.rotation.y = ry; m.castShadow = true; scene.add(m);
   }
 
@@ -416,8 +403,8 @@ export function buildPitch(scene) {
     m.position.set(p.x, T1.y0 * 0.55, p.z); m.quaternion.copy(q); scene.add(m);
   }
 
-  scene.add(buildDugouts());
-  scene.add(buildPlayerTunnelCover());
+  scene.add(batchStaticConstruction(buildDugouts()));
+  scene.add(batchStaticConstruction(buildPlayerTunnelCover()));
 
   scene.add(buildLedRibbon());
 }
@@ -425,24 +412,6 @@ export function buildPitch(scene) {
 // ─── FACADE (graphite louvre band, glass curtain wall / open colonnade) ─────────────
 const LB = 6.0;                                      // underside of the louvre band (m) — aerial photo: ~¼ of the facade height
 const inUs = (u, from, count) => { const k = ((u - from) % 8 + 8) % 8; return k < count; };
-
-function crestTex(bg) {
-  return canvasTex(512, 512, (g, w, h) => {
-    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-    const cx = w / 2, cy = h * 0.56, R = w * 0.3;
-    g.fillStyle = '#d4a84a';                                           // three gold stars
-    for (const [x, y] of [[cx - 60, cy - R - 45], [cx, cy - R - 62], [cx + 60, cy - R - 45]]) star(g, x, y, 22, 9);
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#c9a24a'; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, R - 14, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#d0142e'; star(g, cx, cy - 8, R * 0.62, R * 0.25);
-    g.fillStyle = '#d0142e'; g.font = '900 44px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ЦСКА', cx, cy + R * 0.78);
-  });
-}
-function star(g, x, y, ro, ri) {
-  g.beginPath();
-  for (let k = 0; k < 10; k++) { const r = k % 2 ? ri : ro, a = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  g.closePath(); g.fill();
-}
 
 export function buildFacade(scene) {
   const M = new THREE.Matrix4();
@@ -488,19 +457,19 @@ export function buildFacade(scene) {
   lu.forEach((u, i) => [12, 18].forEach((d, j) => cl.setMatrixAt(i * 2 + j, orient(M, u, d, 2.6 + (yU - 2.6) * clamp01((d - 8) / (N_BACK - 8)) - 0.08, 1, 1, 1))));
   cl.instanceMatrix.needsUpdate = true; scene.add(cl);
 
-  // the louvre band (aerial photo, Dec 2026): a pixel MOSAIC of rounded blades in champagne,
-  // gold, warm grey and dark bronze, in panels ~3 m wide × 2 blades tall, darker towards the
+  // the louvre band (aerial photo, Dec 2026): a mosaic of rounded blades in
+  // neutral aluminium and graphite, in panels ~3 m wide × 2 blades tall, darker towards the
   // bottom; a section that rises almost straight from the canopy and curves back to the roof,
   // over a dark steel grid and a sloped louvred soffit — and a shallow STEPPED arch cut out of
   // it over the main-stand glass, with the crest in the middle
   const yTop = ROOF_YO + 1.4, H = yTop - LB, bandD = y => D + 6.3 - 2.6 * Math.pow(Math.max(0, (y - LB) / H), 2.2);
-  const AU = ARCH_U, AH = 4.5, AW0 = 46, AW1 = 20, ASTEP = 1.0;          // arch: rise, half-width at the foot / top (m)
+  const AU = ARCH_U, AH = 8.0, AW0 = 46, AW1 = 20, ASTEP = 1.0;          // arch: rise, half-width at the foot / top (m)
   const aLen = segLen(A_SEG, D + 5);
   const archM = h => h >= AH ? 0 : AW0 - (AW0 - AW1) * Math.floor(Math.max(0, h) / ASTEP) * ASTEP / (AH - ASTEP);   // stepped half-width
   const archHalf = y => archM(y - LB) / aLen;
   const inArchAt = (u, y) => { const du = Math.abs(u - AU); return Math.min(du, 8 - du) < archHalf(y); };
-  const bandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.55 });
-  const PAL = [0xd2c29c, 0xbba673, 0xa08a5c, 0x9a948a, 0x7a6a52, 0x54493a].map(lin);
+  const bandMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.55 }), 'coating');
+  const PAL = [0xb6b5ad, 0xa2a4a1, 0x878b88, 0x787e7e, 0x626765, 0x4a5050].map(lin);
   const shade = (c, f) => c.clone().multiplyScalar(f);
   // panel columns: fixed u boundaries so panels line up vertically all round
   const PU = []; for (let seg = 0; seg < 8; seg++) { const n = Math.max(1, Math.round(segLen(seg, D + 5) / 3)); for (let k = 0; k < n; k++) PU.push(seg + k / n); } PU.push(8);
@@ -538,8 +507,15 @@ export function buildFacade(scene) {
   louv.castShadow = true; louv.receiveShadow = true; scene.add(louv);
   // steel grid behind the blades: horizontal rails following the curve + vertical posts + canopy brackets
   const RE = [];
-  for (let y = LB + 1.0; y < yTop - 0.4; y += 1.6) RE.push({ a: [bandD(y) - 1.25, y + 0.08], b: [bandD(y) - 1.25, y - 0.08], c: lin(0x1d1f23) });
-  scene.add(new THREE.Mesh(sweep(RE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide })));
+  for (let y = LB + 1.0; y < yTop - 0.4; y += 1.6) {
+    // The cladding's support rails stop at the stepped opening as its blades do.
+    // A continuous sweep here previously crossed the windows and the crest.
+    const half = archHalf(y - 0.08);
+    RE.push(sweep([{ a: [bandD(y) - 1.25, y + 0.08], b: [bandD(y) - 1.25, y - 0.08], c: lin(0x1d1f23) }],
+      { us: usBetween(AU + half, AU + 8 - half) }));
+  }
+  const rails = new THREE.Mesh(mergeGeos(RE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }));
+  rails.name = 'Louvre support rails outside entrance opening'; scene.add(rails);
   const posts = evenUs(D + 4.6, 5.5), pb = [];
   for (const u of posts) {
     for (let y = LB; y < yTop - 0.5; y += 1.2) { if (inArchAt(u, y + 0.6)) continue;
@@ -555,16 +531,44 @@ export function buildFacade(scene) {
 
 
   // ground floor of the main stand (sector А + its corners): glass curtain wall
-  const grid = canvasTex(256, 256, (g, w, h) => {                   // sky-and-trees reflection tint
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#a9c8e6'); gr.addColorStop(0.6, '#6f93b6'); gr.addColorStop(1, '#46617a');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  });
-  grid.wrapS = THREE.RepeatWrapping;
-  const glassMat = new THREE.MeshStandardMaterial({ map: grid, color: lin(0xc6d6e6), roughness: 0.03, metalness: 0.8, envMapIntensity: 1.5, transparent: true, opacity: 0.62 });
-  const glassG = sweep(path([[D + 3.6, LB - 0.25], [D + 3.6, 0]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
-  scene.add(new THREE.Mesh(glassG, glassMat));
-  const upG = sweep(path([[D + 3.35, ROOF_YO - 0.4], [D + 3.35, LB - 0.25]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), { us: uSamples(28, SKY_SEG - 1, 3), uv: true });
-  scene.add(new THREE.Mesh(upG, new THREE.MeshStandardMaterial({ map: grid, color: lin(0x9fb4c8), roughness: 0.03, metalness: 0.85, envMapIntensity: 1.4 })));   // glass behind the louvres
+  // Neutral, slightly reflective panes with visible interior depth. Keep the
+  // curtain wall clear of the opaque central pier, including at oblique angles.
+  const pierHalf = 2.6 / segLen(A_SEG, D + 3.6);
+  const glazingSweep = { us: uSamples(28, SKY_SEG - 1, 3), uv: true,
+    openings: [{ u0: AU - pierHalf, u1: AU + pierHalf, d0: D + 3, d1: D + 4 }] };
+  const glassOptions = { roughness: 0.085, reflectivity: 0.55, envMapIntensity: 1.1 };
+  const glassMat = glazing(0xb9c8c9, 0.3, glassOptions);
+  const glassG = sweep(path([[D + 3.6, LB - 0.25], [D + 3.6, 0]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), glazingSweep);
+  const facadeLowerGlass = new THREE.Mesh(glassG, glassMat); facadeLowerGlass.name = 'Entrance glazing'; scene.add(facadeLowerGlass);
+  const upG = sweep(path([[D + 3.35, ROOF_YO - 0.4], [D + 3.35, LB - 0.25]], lin(0xffffff)).map(e => ({ ...e, uvScale: 3.2 })), glazingSweep);
+  const facadeUpperGlass = new THREE.Mesh(upG, glazing(0xaabfc2, 0.38, glassOptions));
+  facadeUpperGlass.name = 'Upper exterior glazing'; scene.add(facadeUpperGlass);
+  const galleryBack = new THREE.Mesh(sweep(path([[D + 1.18, ROOF_YO - 0.4], [D + 1.18, LB - 0.25]], lin(0x30383a)),
+    { us: uSamples(28, SKY_SEG - 1, 3) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+  galleryBack.name = 'Exterior gallery rear enclosure'; scene.add(galleryBack);
+  // A recessed, undecorated interior shell stops the exterior windows looking
+  // straight through to the bowl. Use the existing hospitality floor datums;
+  // the photo supports lit galleries, but not a detailed exterior-room layout.
+  const galleryMat = std(0xc8c9c3, 0.88, 0, { emissive: lin(0xe9e5db), emissiveIntensity: 0 });
+  const galleryGeos = [];
+  // Restrict the lit backing to the opening; behind the louvres the existing
+  // dark wall must remain dark, rather than turning into a luminous rectangle.
+  for (let h = 0; h < AH; h += ASTEP) {
+    const half = archHalf(LB + h);
+    galleryGeos.push(sweep(path([[D + 1.2, LB + h + ASTEP], [D + 1.2, h ? LB + h : LB - 0.25]], lin(0xffffff)),
+      { us: usBetween(AU - half, AU + half) }));
+  }
+  for (const L of VIP_LEVELS) {
+    const half = archHalf(L.floor);
+    galleryGeos.push(sweep([
+      { a: [D + 1.2, L.floor], b: [D + 3.3, L.floor], c: lin(0x8b8d88) },
+      { a: [D + 3.3, L.floor], b: [D + 3.3, L.floor - 0.45], c: lin(0x353b3e) },
+      { a: [D + 3.3, L.floor - 0.45], b: [D + 1.2, L.floor - 0.45], c: lin(0xe8e7e2) },
+    ], { us: usBetween(AU - half, AU + half) }));
+  }
+  galleryMat.vertexColors = true;
+  const gallery = new THREE.Mesh(mergeGeos(galleryGeos), galleryMat);
+  gallery.name = 'Recessed entrance gallery shell'; scene.add(gallery);
 
   // inside the glass: the lit restaurant, museum and fan shop on two floors
   const inF = 4.6, inUsr = uSamples(28, SKY_SEG - 1, 3);
@@ -590,46 +594,52 @@ export function buildFacade(scene) {
   shU2.forEach((u, i) => shf.setMatrixAt(i, orient(M, u, D + 1.6, 1.0, 1, 1, 1)));
   shf.instanceMatrix.needsUpdate = true; scene.add(shf);
 
-  // mullions every 1.6 m, two transoms, and glazed double doors
-  const gu = evenUs(D + 3.55, 2.4).filter(u => inUs(u, SKY_SEG - 1, 3));
-  const mul = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1, 0.14), std(0x16181b, 0.4, 0.6), gu.length * 2);
+  // Fine mullions at the existing 2.4 m bay spacing. The upper horizontal
+  // divisions follow the modeled floor levels, rather than a tiled 1.8 m grid.
+  // Widths remain photo-fit estimates pending a measured exterior elevation.
+  const gu = evenUs(D + 3.55, 2.4).filter(u => inUs(u, SKY_SEG - 1, 3) && Math.abs(u - AU) > pierHalf);
+  const mul = new THREE.InstancedMesh(new THREE.BoxGeometry(0.065, 1, 0.12), std(0x353b3e, 0.46, 0.35), gu.length * 2);
   gu.forEach((u, i) => {
     mul.setMatrixAt(i * 2, orient(M, u, D + 3.53, (LB - 0.25) / 2, 1, LB - 0.25, 1));
     mul.setMatrixAt(i * 2 + 1, orient(M, u, D + 3.3, (LB + ROOF_YO) / 2, 1, ROOF_YO - LB, 1));     // continuing behind the louvres
   });
-  mul.instanceMatrix.needsUpdate = true; scene.add(mul);
-  const trans = [0.35, 2.95, inF - 0.2, LB - 0.3].map(y => ({ a: [D + 3.5, y + 0.1], b: [D + 3.5, y - 0.04], c: lin(0x16181b) }))
-    .concat([LB + 1.6, LB + 3.4, LB + 5.2, LB + 7.0, LB + 8.8].filter(y => y < ROOF_YO - 0.5).map(y => ({ a: [D + 3.28, y + 0.08], b: [D + 3.28, y - 0.04], c: lin(0x16181b) })));
-  scene.add(new THREE.Mesh(sweep(trans, { us: uSamples(28, SKY_SEG - 1, 3) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 })));
+  mul.instanceMatrix.needsUpdate = true; mul.name = 'Entrance glazing mullions'; scene.add(mul);
+  const trans = [0.12, 2.95, inF - 0.2, LB - 0.28].map(y => ({ a: [D + 3.62, y + 0.035], b: [D + 3.62, y - 0.035], c: lin(0x353b3e) }))
+    .concat(VIP_LEVELS.map(L => ({ a: [D + 3.38, L.floor], b: [D + 3.38, L.floor - 0.18], c: lin(0x353b3e) })));
+  const transoms = new THREE.Mesh(sweep(trans, glazingSweep), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.35 }));
+  transoms.name = 'Entrance glazing transoms'; scene.add(transoms);
   // recessed dark entrance portals with glazed double doors (photos)
   const du = [0.12, 0.31, 0.45, 0.6, 0.74, 0.9].map(f => SKY_SEG + f);
   const portal = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 3.0, 1.0), basic(0x0c0e11), du.length);
-  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), new THREE.MeshStandardMaterial({ color: lin(0x6f8aa3), roughness: 0.05, metalness: 0.7 }), du.length);
+  const dGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 2.6, 0.05), glazing(0xb9c8c9, 0.3, glassOptions), du.length);
   du.forEach((u, i) => { portal.setMatrixAt(i, orient(M, u, D + 3.2, 1.5, 1, 1, 1)); dGlass.setMatrixAt(i, orient(M, u, D + 3.72, 1.3, 1, 1, 1)); });
   portal.instanceMatrix.needsUpdate = dGlass.instanceMatrix.needsUpdate = true; scene.add(portal, dGlass);
 
-  // the crest and the signs on the glass
-  const crestFace = canvasTex(512, 512, (g, w, h) => {
-    const cx = w / 2, cy = h / 2, R = w * 0.48;
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#c9a24a'; g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, R - 30, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#d0142e'; star(g, cx, cy - 14, R * 0.55, R * 0.22);
-    g.font = '900 64px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ЦСКА', cx, cy + R * 0.72);
-  });
-  const crest = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.6, 48).rotateX(Math.PI / 2).rotateZ(Math.PI / 2),
-    [std(0xc8102e, 0.4, 0.2), new THREE.MeshBasicMaterial({ map: crestFace }), std(0xc8102e, 0.4, 0.2)]);
-  orient(M, AU, D + 3.95, LB + 1.7, 1, 1, 1).decompose(crest.position, crest.quaternion, crest.scale); scene.add(crest);   // high on the glass, under the canopy (photo)
-  const starShape = new THREE.Shape(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.22 : 0.55, a = Math.PI / 2 + k * Math.PI / 5; k ? starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.15, bevelEnabled: false }), gold = std(0xd4a84a, 0.3, 0.8);
-  [-1.1, 0, 1.1].forEach((off, k) => {
-    const st = new THREE.Mesh(starGeo, gold);
-    orient(M, AU + off / segLen(SKY_SEG, D), D + 3.95, LB + 3.75 + (k === 1 ? 0.25 : 0), 1, 1, 1).decompose(st.position, st.quaternion, st.scale); scene.add(st);
-  });
-  const signs = [['RESTAURANT', 'THE ARMY', 0.3], ['FAN SHOP | ', 'MUSEUM', 0.6], ['SOUVENIR', 'SHOP', 0.74]];
-  for (const [a, b, f] of signs) {
-    const t = canvasTex(512, 64, (g, w, h) => { g.font = '900 40px Arial Black, Arial, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(a, 6, h / 2); const wa = g.measureText(a + ' ').width; g.fillStyle = '#e0142e'; g.fillText(b, 6 + wa, h / 2); });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 1.2), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-    orient(M, SKY_SEG + f, D + 3.66, 3.75, 1, 1, 1).decompose(m.position, m.quaternion, m.scale); scene.add(m);
+  // Official crest, including all three stars, at its original aspect ratio.
+  // The photographed night sign is illuminated. Reuse its alpha-cut artwork
+  // as the emissive mask so the stars and badge light up without a bright square.
+  const crestMap = crestTex();
+  const crestMat = std(0xffffff, 0.52, 0.08, { map: crestMap, emissiveMap: crestMap,
+    emissive: 0xffffff, emissiveIntensity: 0, transparent: true, alphaTest: 0.1 });
+  const crest = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4),
+    crestMat);
+  crest.name = 'Official main entrance crest';
+  orient(M, AU, D + 3.98, 9.2, 1, 1, 1).decompose(crest.position, crest.quaternion, crest.scale);
+  scene.add(crest);
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(5.2, LB + AH, 0.16), std(0x242a2c, 0.74, 0.12));
+  pier.name = 'Main entrance central crest panel';
+  orient(M, AU, D + 3.72, (LB + AH) / 2, 1, 1, 1).decompose(pier.position, pier.quaternion, pier.scale);
+  pier.castShadow = pier.receiveShadow = true; scene.add(pier);
+  // Text visible in the 31 October exterior photograph. Coordinates remain photo-fit estimates.
+  const signs = [['FAN SHOP | MUSEUM', 0.61], ['SILVER | GOLD | PLATINUM', 0.39]];
+  for (const [label, f] of signs) {
+    const t = canvasTex(1024, 128, (g, w, h) => {
+      g.font = '700 68px Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center';
+      g.fillStyle = '#f5f5ef'; g.fillText(label, w / 2, h / 2, w - 40);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 1.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
+    m.name = 'Photographed entrance sign: ' + label;
+    orient(M, SKY_SEG + f, D + 3.82, 3.75, 1, 1, 1).decompose(m.position, m.quaternion, m.scale); scene.add(m);
   }
 
   // vehicle gates for team buses and ambulances in the two corners beside the main stand
@@ -677,7 +687,18 @@ export function buildFacade(scene) {
   const big = new THREE.Mesh(new THREE.BoxGeometry(13, 9.5, 0.7), [frame, frame, frame, frame, new THREE.MeshBasicMaterial({ map: scr }), frame]);
   orient(M, 0.5, D + 6.6, LB + 5.2, 1, 1, 1).decompose(big.position, big.quaternion, big.scale);   // +z face points out
   big.castShadow = true; scene.add(big);
-  return { bandMat };
+  const reflection = cachedReflection(scene, V3(ARCH_U, D + 5.2, 8.5),
+    [glassMat, facadeUpperGlass.material, dGlass.material], [facadeLowerGlass, facadeUpperGlass, dGlass]);
+  return {
+    setNight(on) {
+      bandMat.emissive.copy(lin(on ? 0xd0142e : 0x000000));
+      bandMat.emissiveIntensity = on ? 0.85 : 0;
+      crestMat.emissiveIntensity = on ? 1.8 : 0;
+      // Approximate interior ambient light without additional real-time lights.
+      galleryMat.emissiveIntensity = on ? 0.06 : 0;
+    },
+    bakeReflection: reflection.bake, dispose: reflection.dispose,
+  };
 }
 
 // ─── ROOF (white membrane on radial steel trusses, open in the middle) ──────────
@@ -685,33 +706,39 @@ export function buildFacade(scene) {
 // "noroof" cameras, the close views bring it back.
 export function buildRoof(scene) {
   const grp = new THREE.Group();
+  grp.name = 'Stadium roof';
   const cW = lin(COL.roof), cU = lin(COL.roofUnder);
-  // the inner ~45 % of the roof is translucent panels (photo from Г18: bright from below, sky through
-  // them); the outer part is the opaque deck
-  const DT = ROOF_DI + 0.45 * (ROOF_DO - ROOF_DI), YT = ROOF_YI + (ROOF_YO - ROOF_YI) * (DT - ROOF_DI) / (ROOF_DO - ROOF_DI);
+  const DT = ROOF_DI + ROOF.clearFraction * (ROOF_DO - ROOF_DI), YT = roofHeight(DT);
+  // One opaque folded-metal deck and one inner panel skin. The former pair of
+  // overlapping transparent sheets doubled reflections and muddied the roof silhouette.
   const memb = sweep([
-    { a: [DT, YT], b: [ROOF_DO, ROOF_YO], c: cW, uvScale: 0.5 },                      // top (normal up)
-    { a: [ROOF_DO, ROOF_YO], b: [ROOF_DO, ROOF_YO - 0.5], c: cW, uvScale: 0.5 },      // outer lip
-    { a: [ROOF_DO, ROOF_YO - 0.5], b: [DT, YT - 0.5], c: cU, uvScale: 0.5 },          // underside (normal down)
+    { a: [DT, YT], b: [ROOF_DO, ROOF_YO], c: cW, uvScale: 0.38 },
+    { a: [ROOF_DO, ROOF_YO], b: [ROOF_DO, ROOF_YO - ROOF.deckThickness], c: cW, uvScale: 0.38 },
+    { a: [ROOF_DO, ROOF_YO - ROOF.deckThickness], b: [DT, YT - ROOF.deckThickness], c: cU, uvScale: 0.38 },
   ], { uv: true });
-  const transl = new THREE.Mesh(sweep([{ a: [ROOF_DI, ROOF_YI - 0.25], b: [DT, YT - 0.25], c: lin(0xeef3f7) }]),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-  transl.material.userData.baseOpacity = 0.45; grp.add(transl);
-  // profiled metal: fine ribs running from the facade to the inner edge
-  const ribs = canvasTex(64, 8, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#b9bbbe'; g.fillRect(0, 0, w * 0.18, h); g.fillStyle = '#e3e4e6'; g.fillRect(w * 0.5, 0, w * 0.12, h); });
-  ribs.wrapS = THREE.RepeatWrapping;
-  const membMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: ribs, roughness: 0.5, metalness: 0.35 });
-  const membrane = new THREE.Mesh(memb, membMat);
-  membrane.castShadow = true; membrane.receiveShadow = true; grp.add(membrane);
+  const clearMaterial = std(0xc4cfcc, 0.3, 0, { transparent: true, opacity: 0.32,
+    side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.65 });
+  clearMaterial.userData.baseOpacity = 0.32;
+  const translucent = new THREE.Mesh(sweep([{ a: [ROOF_DI, ROOF_YI - 0.04], b: [DT, YT - 0.04], c: lin(0xffffff) }]), clearMaterial);
+  translucent.name = 'Inner translucent roof panels'; grp.add(translucent);
+  const ribs = canvasTex(128, 8, (g, w, h) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, w * 0.16, h);
+    g.fillStyle = '#595959'; g.fillRect(w * 0.2, 0, w * 0.12, h);
+  });
+  ribs.encoding = THREE.LinearEncoding; ribs.wrapS = THREE.RepeatWrapping;
+  const membMat = surface(new THREE.MeshStandardMaterial({ vertexColors: true, bumpMap: ribs, bumpScale: 0.014, roughness: 0.48, metalness: 0.12 }), 'coating');
+  const membrane = new THREE.Mesh(memb, membMat); membrane.name = 'Corrugated opaque roof deck';
+  membrane.castShadow = membrane.receiveShadow = true; grp.add(membrane);
 
   // inner tension ring + a row of lights under it
-  const steelMat = std(COL.steel, 0.45, 0.6);
+  const steelMat = surface(std(COL.steel, 0.4, 0.7), 'coating');
   const cS = lin(COL.steel);
-  const innerRing = new THREE.Mesh(sweep(path([[ROOF_DI + 1.2, ROOF_YI - 1.6], [ROOF_DI - 0.3, ROOF_YI - 1.6], [ROOF_DI - 0.3, ROOF_YI + 0.3], [ROOF_DI + 0.4, ROOF_YI + 0.3]], cS)),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 }));
-  innerRing.castShadow = true; grp.add(innerRing);
-  // the red trim line along the inner edge of the roof
-  grp.add(new THREE.Mesh(sweep(path([[ROOF_DI - 0.32, ROOF_YI - 0.25], [ROOF_DI - 0.32, ROOF_YI + 0.05]], lin(COL.roofTruss))), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const edgeBottom = ROOF_YI - ROOF.fasciaHeight;
+  const innerRing = new THREE.Mesh(sweep(path([[ROOF_DI + 0.36, edgeBottom], [ROOF_DI - 0.16, edgeBottom],
+    [ROOF_DI - 0.16, ROOF_YI + 0.08], [ROOF_DI + 0.36, ROOF_YI + 0.08]], cS)),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.35 }));
+  innerRing.name = 'Grey inner roof fascia'; innerRing.castShadow = innerRing.receiveShadow = true; grp.add(innerRing);
   // the red steel lattice along the back of the roof, seen from inside above the stands
   {
     const dL = D + 2.4, y0 = BOWL_TOP + 2.9, y1 = ROOF_YO - 0.9, cR = lin(COL.roofTruss);
@@ -723,9 +750,25 @@ export function buildRoof(scene) {
     lat.instanceMatrix.needsUpdate = true; grp.add(lat);
   }
   const lu = evenUs(ROOF_DI + 0.4, 3.2), M = new THREE.Matrix4();
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 0.25, 0.5), new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), lu.length);
-  lu.forEach((u, i) => lamps.setMatrixAt(i, orient(M, u, ROOF_DI + 0.4, ROOF_YI - 1.75, 1, 1, 1)));
-  lamps.instanceMatrix.needsUpdate = true; grp.add(lamps);
+  const lampTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.42);
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 0.18, 0.58), std(0x394146, 0.52, 0.6), lu.length);
+  lamps.name = 'Roof floodlight housings';
+  const lensTexture = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#282e33'; g.fillRect(0, 0, w, h);
+    for (let y = 8; y < h; y += 28) for (let x = 8; x < w; x += 28) {
+      g.fillStyle = '#d9e2e5'; g.fillRect(x, y, 19, 19);
+      g.fillStyle = '#f5f2e4'; g.fillRect(x + 4, y + 4, 11, 11);
+    }
+  });
+  const lenses = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.86, 0.48).rotateX(Math.PI / 2).translate(0, -0.096, 0),
+    std(0xffffff, 0.28, 0.12, { map: lensTexture, emissiveMap: lensTexture, emissive: lin(0xffffff), emissiveIntensity: 0.04 }), lu.length);
+  lenses.name = 'Roof LED lens arrays';
+  lu.forEach((u, i) => {
+    const matrix = orient(M, u, ROOF_DI + 0.75, ROOF_YI - 0.95, 1, 1, 1, lampTilt);
+    lamps.setMatrixAt(i, matrix); lenses.setMatrixAt(i, matrix);
+  });
+  lamps.instanceMatrix.needsUpdate = lenses.instanceMatrix.needsUpdate = true;
+  lamps.castShadow = true; grp.add(lamps, lenses);
   // hanging speaker clusters under the roof, a little behind the inner edge (photos)
   const spU = evenUs(ROOF_DI + 5, 14);
   const spk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 1.2, 0.7), std(0x1a1b1e, 0.7, 0.2), spU.length);
@@ -733,37 +776,39 @@ export function buildRoof(scene) {
   spk.instanceMatrix.needsUpdate = true; grp.add(spk);
 
   // radial trusses: top chord, bottom chord and a zig-zag of diagonals
-  const tu = evenUs((ROOF_DO + ROOF_DI) / 2, 8.5), beams = [];
-  const yTop = d => ROOF_YI + (ROOF_YO - ROOF_YI) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI) - 0.6;
-  const yBot = d => yTop(d) - (0.8 + 3.6 * (d - ROOF_DI) / (ROOF_DO - ROOF_DI));
+  const tu = evenUs((ROOF_DO + ROOF_DI) / 2, ROOF.baySpacing), beams = [];
+  const yTop = d => roofHeight(d) - 0.34;
+  const yBot = roofBottomChord;
   for (const u of tu) {
-    beams.push([V3(u, ROOF_DO, yTop(ROOF_DO)), V3(u, ROOF_DI, yTop(ROOF_DI)), 0.45]);
-    beams.push([V3(u, ROOF_DO - 1, yBot(ROOF_DO - 1)), V3(u, ROOF_DI + 1, yBot(ROOF_DI + 1)), 0.4]);
+    beams.push([V3(u, ROOF_DO, yTop(ROOF_DO)), V3(u, ROOF_DI, yTop(ROOF_DI)), 0.24]);
+    beams.push([V3(u, ROOF_DO - 1, yBot(ROOF_DO - 1)), V3(u, ROOF_DI + 1, yBot(ROOF_DI + 1)), 0.2]);
     const NP = 7;
     for (let k = 0; k < NP; k++) {
       const da = ROOF_DO - 1 - (ROOF_DO - ROOF_DI - 2) * k / NP, db = ROOF_DO - 1 - (ROOF_DO - ROOF_DI - 2) * (k + 1) / NP;
-      beams.push([V3(u, da, k % 2 ? yTop(da) : yBot(da)), V3(u, db, k % 2 ? yBot(db) : yTop(db)), 0.22]);
+      beams.push([V3(u, da, k % 2 ? yTop(da) : yBot(da)), V3(u, db, k % 2 ? yBot(db) : yTop(db)), 0.12]);
     }
   }
   const tr = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steelMat, beams.length);
   beams.forEach(([p, q, w], i) => tr.setMatrixAt(i, beamMatrix(p, q, w, w, M)));
-  tr.instanceMatrix.needsUpdate = true; tr.castShadow = true; grp.add(tr);
+  tr.name = 'Roof radial trusses'; tr.instanceMatrix.needsUpdate = true; tr.castShadow = tr.receiveShadow = true; grp.add(tr);
 
-  // ── the roof seen from above (aerial photo, Dec 2026) ──
-  const yRoof = d => ROOF_YI + (ROOF_YO - ROOF_YI) * (d - ROOF_DI) / (ROOF_DO - ROOF_DI);
-  // inner ring of grey translucent panels between white ribs (the trusses' top chords)
-  {
-    const dA = ROOF_DI + 0.9, dB = ROOF_DI + 0.45 * (ROOF_DO - ROOF_DI), pu = evenUs((dA + dB) / 2, 5.2), pg = [];
-    const cP = lin(0x8e98a4), cP2 = lin(0x7f8995);
-    pu.forEach((u, i) => {
-      const half = 0.5 * (pu[(i + 1) % pu.length] - u + (i === pu.length - 1 ? 8 : 0));
-      const a = u - half * 0.92, b = u + half * 0.92;   // pu are panel centres ~5 m apart; leave a white rib
-      pg.push(sweep([{ a: [dA, yRoof(dA) + 0.08], b: [dB, yRoof(dB) + 0.08], c: i % 3 ? cP : cP2 }], { us: usBetween(a, b) }));
-    });
-    const pgm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.5, envMapIntensity: 1.2, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
-    pgm.userData.baseOpacity = 0.6;                     // translucent panels: grey from above, bright from below
-    grp.add(new THREE.Mesh(mergeGeos(pg), pgm));
+  const yRoof = roofHeight;
+  // Radial glazing bars and cross-purlins form the rectangular panel grid visible
+  // in both the hospitality and corner photographs. They meet the common roof plane.
+  const panelBars = [], panelUs = evenUs((ROOF_DI + DT) / 2, 2.6);
+  for (const u of panelUs) panelBars.push([V3(u, ROOF_DI + 0.3, roofHeight(ROOF_DI + 0.3) - 0.1),
+    V3(u, DT, roofHeight(DT) - 0.1), 0.065, 0.16]);
+  const gridMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steelMat, panelBars.length);
+  panelBars.forEach(([p, q, w, h], i) => gridMesh.setMatrixAt(i, beamMatrix(p, q, w, h, M)));
+  gridMesh.name = 'Roof glazing bars'; gridMesh.instanceMatrix.needsUpdate = true;
+  gridMesh.castShadow = gridMesh.receiveShadow = true; grp.add(gridMesh);
+  const purlins = [];
+  for (let d = ROOF_DI + 3.0; d < DT + 0.1; d += 3.0) {
+    const y = roofHeight(d) - 0.12;
+    purlins.push(...path([[d - 0.055, y - 0.1], [d - 0.055, y + 0.06], [d + 0.055, y + 0.06]], cS));
   }
+  const glazingGrid = new THREE.Mesh(sweep(purlins), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.45 }));
+  glazingGrid.name = 'Roof panel cross-purlins'; glazingGrid.castShadow = glazingGrid.receiveShadow = true; grp.add(glazingGrid);
   // silver lattice truss standing on the outer rim of the roof, all round (Warren truss)
   const silver = std(0xc4c8cd, 0.35, 0.8), sb = [];
   {
@@ -803,17 +848,20 @@ export function buildRoof(scene) {
     grp.add(box, top, dk, new THREE.Mesh(run, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 })));
   }
 
-  // circumferential purlins between the trusses
-  for (const f of [0.2, 0.45, 0.7]) {
-    const d = ROOF_DI + (ROOF_DO - ROOF_DI) * f, y = yTop(d) - 0.25;
-    const pr = new THREE.Mesh(sweep(path([[d - 0.15, y - 0.3], [d - 0.15, y], [d + 0.15, y]], cS)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5 }));
-    grp.add(pr);
+  // Red secondary roof steel under the opaque panels (both corner references).
+  const secondary = [];
+  for (const f of [0.48, 0.67, 0.85]) {
+    const d = ROOF_DI + (ROOF_DO - ROOF_DI) * f, y = yTop(d) - 0.16;
+    secondary.push(...path([[d - 0.08, y - 0.2], [d - 0.08, y], [d + 0.08, y]], lin(COL.roofTruss)));
   }
+  const roofRails = new THREE.Mesh(sweep(secondary), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.25 }));
+  roofRails.name = 'Red secondary roof rails'; roofRails.castShadow = roofRails.receiveShadow = true; grp.add(roofRails);
 
   scene.add(grp);
   let mats = null, last = -1, shadowChanged = true, castState = '';
   return {
     consumeShadowChange() { const c = shadowChanged; shadowChanged = false; return c; },
+    get opacity() { return last < 0 ? 1 : last; },
     group: grp,                      // things hung from the roof (screens) go in here too
     setOpacity(o) {
       if (o === last) return; last = o;
@@ -834,7 +882,7 @@ export function buildSkyboxes(scene) {
   const boxes = skyboxes();
   const M = new THREE.Matrix4();
   const structure = new THREE.Group(); structure.name = 'Hospitality balcony structure';
-  const dark = std(0x151f23, 0.6, 0.4), concrete = std(0xb5babd, 0.88);
+  const dark = surface(std(0x151f23, 0.52, 0), 'coating'), concrete = precast({ color: lin(0xb5babd) });
   const boxMesh = (name, u, d, y, w, h, depth, material = dark) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), material); mesh.name = name;
     orient(M, u, d, y, 1, 1, 1).decompose(mesh.position, mesh.quaternion, mesh.scale);
@@ -884,21 +932,11 @@ export function buildSkyboxes(scene) {
   boxMesh('Upper central enclosure glazing', A_SEG + 0.5, front - 0.115, upper.floor + 1.55,
     width - 0.65, 2.5, 0.025, std(0x0b191e, 0.15, 0.45));
   boxMesh('Upper central enclosure sill', A_SEG + 0.5, front - 0.18, bottom + 0.25, width + 0.15, 0.15, 0.4);
-  scene.add(structure);
+  scene.add(batchStaticConstruction(structure));
   const parts = chairGeometry();
-  // Fine matte upholstery grain; the sculpted pads carry the larger highlights.
-  const grain = canvasTex(128, 128, (g, w, h) => {
-    const random = makeRnd(527), pixels = g.createImageData(w, h);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const shade = 172 + Math.floor(random() * 38);
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = shade; pixels.data[i + 3] = 255;
-    }
-    g.putImageData(pixels, 0, 0);
-  });
-  grain.encoding = THREE.LinearEncoding; grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(5, 5);
-  const chairMesh = new THREE.InstancedMesh(parts.upholstery, new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.86, roughnessMap: grain, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.7,
-  }), chairs.length);
+  const chairMesh = new THREE.InstancedMesh(parts.upholstery, surface(new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.63, metalness: 0, clearcoat: 0.04, clearcoatRoughness: 0.6,
+  }), 'upholstery'), chairs.length);
   chairMesh.name = 'Hospitality armchairs';
   const free = lin(COL.leather), taken = lin(COL.chairTaken);
   const base = (i, availability = true) => availability && chairs[i].taken ? taken : free;
@@ -910,7 +948,7 @@ export function buildSkyboxes(scene) {
   });
   chairMesh.instanceMatrix.needsUpdate = true; chairMesh.instanceColor.needsUpdate = true;
   chairMesh.castShadow = chairMesh.receiveShadow = true;
-  scene.add(chairMesh);
+  scene.add(chairMesh, seatContact(chairMesh, .68, .76));
   // Keep crests white and mounting frames graphite when an armchair is highlighted or sold.
   for (const [name, geometry, material] of [
     ['Hospitality chair mounting frames', parts.frame, std(0x262b2e, 0.58, 0.45)],
@@ -936,6 +974,11 @@ export function buildSkyboxes(scene) {
   const bakeReflection = (renderer, night = false) => {
     const glazing = scene.getObjectByName('Hospitality glazing');
     const windows = glazing.getObjectByName('Dark hospitality windows');
+    const interiorMaterials = new Set();
+    scene.traverse(object => {
+      for (const material of [].concat(object.material || []))
+        if (['plastic', 'upholstery'].includes(material.userData.surface?.name)) interiorMaterials.add(material);
+    });
     if (!reflections.has(night)) {
       const type = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
         ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -944,19 +987,27 @@ export function buildSkyboxes(scene) {
       const point = ovalPt(A_SEG + 0.5, L.glass - 0.1);
       probe.position.set(point.x, L.floor + 2.1, point.z);
       const visible = glazing.visible, toneMapping = renderer.toneMapping;
+      const previousMaps = new Map([...interiorMaterials].map(material => [material, material.envMap]));
       try {
+        // A lighting-mode capture must not include the previous mode's reflections.
+        interiorMaterials.forEach(material => { material.envMap = null; material.needsUpdate = true; });
         glazing.visible = false; renderer.toneMapping = THREE.NoToneMapping;
         scene.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; probe.update(renderer, scene);
         const pmrem = new THREE.PMREMGenerator(renderer);
         try { reflections.set(night, pmrem.fromCubemap(target.texture)); } finally { pmrem.dispose(); }
       } finally {
+        previousMaps.forEach((map, material) => { material.envMap = map; material.needsUpdate = true; });
         target.dispose(); glazing.visible = visible; renderer.toneMapping = toneMapping;
         renderer.shadowMap.needsUpdate = true;
       }
     }
     windows.material.envMap = reflections.get(night).texture; windows.material.needsUpdate = true;
+    interiorMaterials.forEach(material => { material.envMap = reflections.get(night).texture; material.needsUpdate = true; });
   };
-  return { boxes, chairs, chairMesh, chairBase: base, lightOn, bakeReflection };
+  return { boxes, chairs, chairMesh, chairBase: base, lightOn, bakeReflection,
+    get lightIntensity() { return light.intensity; },
+    set lightIntensity(value) { light.intensity = value; },
+    dispose() { reflections.forEach(target => target.dispose()); reflections.clear(); } };
 }
 
 // Local +z faces the pitch. The reference chair has a broad tapered back, a separate
@@ -1034,11 +1085,8 @@ export function buildScoreboard(parent) {
   const W = 9.6, H = 6, DEPTH = 0.48, d = RIBBON.d - 1.55, rim = 0.12;
   const steel = std(0x969fa7, 0.45, 0.72), frame = std(0x343a3e, 0.48, 0.5), body = std(0x1c2025, 0.78, 0.15);
   const display = matchDisplayMaterial(true);
-  const M = new THREE.Matrix4(), tu = evenUs((ROOF_DO + ROOF_DI) / 2, 8.5);
-  const bottomChord = depth => {
-    const f = (depth - ROOF_DI) / (ROOF_DO - ROOF_DI);
-    return ROOF_YI + (ROOF_YO - ROOF_YI) * f - 0.6 - (0.8 + 3.6 * f);
-  };
+  const M = new THREE.Matrix4(), tu = evenUs((ROOF_DO + ROOF_DI) / 2, ROOF.baySpacing);
+  const bottomChord = roofBottomChord;
   const yTop = bottomChord(d) - 0.65, yMid = yTop - H / 2;
   // Opposite corners: В | Б and the vehicle corner beside Г. Faces follow the corner tangent.
   const gCornerEntrance = STANDS[0].entAt.find(([, , opt]) => opt?.u > 7)[2].u;
@@ -1052,7 +1100,7 @@ export function buildScoreboard(parent) {
     const u0 = tu[best], u1 = tu[best + 1], u = (u0 + u1) / 2, pc = ovalPt(u, d);
     const group = new THREE.Group(); group.name = 'Scoreboard ' + (target < 4 ? 'В / Б' : 'Г / А');
     orient(M, u, d, yMid, 1, 1, 1).decompose(group.position, group.quaternion, group.scale); boards.add(group);
-    group.userData = { u, depth: d, width: W, height: H, bottom: yMid - H / 2, top: yTop, score: '3:0', clock: '90:00' };
+    group.userData = { u, depth: d, width: W, height: H, bottom: yMid - H / 2, top: yTop, display: 'club-idle' };
     const box = (name, w, h, depth, mat, x, y, z) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mat);
       mesh.name = name; mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
