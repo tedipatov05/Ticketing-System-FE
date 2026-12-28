@@ -14,6 +14,7 @@ function barcode() {
 }
 
 export function createUI(h) {
+  let vipPrice = VIP_PRICE;
   // ─── tooltip that follows the mouse ───────────────────────────────────────
   const tipEl = $('#tip');
   const tip = {
@@ -68,7 +69,7 @@ export function createUI(h) {
             <div><span>ROW</span><b>${d.row}</b></div><div><span>SEAT</span><b>${d.seat}</b></div><div><span>GATE</span><b>${d.gate}</b></div>
           </div>
           <div class="avail ${avCls}">● ${avTxt} in this block</div>
-          <div class="acts"><button class="up" data-a="up">Upgrade · +${VIP_PRICE - d.price > 0 ? VIP_PRICE - d.price : VIP_PRICE} ${CURRENCY}</button><button class="keep">${d.cart ? '← Back to my seats' : 'Keep my seat'}</button></div>
+          <div class="acts"><button class="up" data-a="up">Upgrade · +${vipPrice - d.price > 0 ? vipPrice - d.price : vipPrice} ${CURRENCY}</button><button class="keep">${d.cart ? '← Back to my seats' : 'Keep my seat'}</button></div>
           <div class="booked">✓ Booked · Row ${d.row}, Seat ${d.seat}</div>
         </div>
         <div class="stub"><span>${CURRENCY}</span>${barcode()}<b class="pr">${d.price}</b></div>
@@ -83,7 +84,7 @@ export function createUI(h) {
           <div class="acts"></div>
           <div class="booked">✓ Booked · Skybox <span class="bid"></span>, Seat <span class="vsn"></span></div>
         </div>
-        <div class="stub"><span>${CURRENCY}</span>${barcode()}<b class="pr">${VIP_PRICE}</b></div>
+        <div class="stub"><span>${CURRENCY}</span>${barcode()}<b class="pr">${vipPrice}</b></div>
       </div>
     </div>`;
     el.querySelector('.x').onclick = () => h.onClose();
@@ -202,5 +203,5 @@ export function createUI(h) {
     viewLabel(t) { const b = el.querySelector('.vw'); if (b) b.textContent = t; },
     flipSeat() { el.classList.remove('flipped', 'vdone'); },
   };
-  return { tip, hud, onCrumb: cb => crumbCb = cb, toast, ticket, cart, order };
+  return { setVipPrice: value => { vipPrice = value; }, tip, hud, onCrumb: cb => crumbCb = cb, toast, ticket, cart, order };
 }

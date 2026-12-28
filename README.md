@@ -2,7 +2,33 @@
 
 An interactive 3D seat picker for **Стадион „Българска армия"** (CSKA Sofia). Fly over the stadium, choose a stand and block, select seats and preview the view from them. You can also upgrade a seat to a VIP skybox armchair and combine several seats in a demo order.
 
-It runs entirely in the browser with [three.js](https://threejs.org/). There is no build step and no backend yet.
+The standalone stadium runs entirely in the browser with [three.js](https://threejs.org/) and needs no build step. An additional **Angular ticketing platform** now wraps the same model with event browsing, integrated seat selection, order review and demo order history. No live backend or payments are connected.
+
+## CSKA ticketing platform
+
+The Bulgarian platform follows the club's public ticketing site's visual language and integrates the actual 3D seat picker. Its demo event has no real fixture date or opponent. The original stadium remains available independently.
+
+```bash
+npm ci --prefix platform
+npm start --prefix platform
+# Open http://127.0.0.1:4200
+```
+
+Requires Node **22.22.3+ or 24.15+** within the supported major versions (see platform/package.json). Angular 22 uses a separate build under `platform/`. The landing page loads local images; Three.js, geometry and textures load only when opening the ticket selection page. The automatic stadium intro, seat POV, VIP upgrades and day/night controls are preserved.
+
+![CSKA ticketing platform with the existing stadium](docs/platform/01-platform-home.jpg)
+
+Production build: `npm run build --prefix platform`. Serve `platform/dist/platform/browser/` over HTTP. Hash-based application routes work on a static host without rewrite rules; the embedded stadium is at `stadium/index.html`. See the [platform architecture, backend contract and validation report](docs/platform/README.md) for deployment, integration details and remaining work.
+
+**Vercel:** the root [vercel.json](vercel.json) installs and builds the Angular platform and publishes its output, so `/` opens the ticketing site. Keep the Vercel project's Root Directory at the repository root (`.`) and select Node.js 24.x. Deploy a commit containing this configuration; older deployments that publish the repository root show only the standalone stadium. See the [Vercel deployment settings](docs/platform/README.md#vercel).
+
+The demo supports up to six seats in one stand, each assigned to a different fan using a **card ID and fan ID**. Both IDs are required for every regular or VIP ticket. Repeated fans or cards are rejected within the order and against completed orders for the same match in the current tab. Seat selection, fan assignments and the camera are preserved when returning from review. Confirmation and order history show each ticket’s fan card; completed seats stay unavailable for that event. Buyer name/email are neither sent nor stored; session history contains ticket, card and fan IDs. Real card ownership and cross-device enforcement require the club’s backend. Prices remain the existing model's **example BGN values**, not current club tariffs.
+
+`node tools/check-platform.mjs` checks the production build in Chrome and regenerates the platform screenshots. Install `tools/` dependencies first as described below; use `--software` if hardware WebGL is unavailable.
+
+**Абонаментни карти:** open `/#/season-cards` from the navigation for the 2026/27 campaign, styled after the official ticketing page. Start the same 3D stadium, choose a seat or VIP chair, preview the view and complete a demo seasonal order. Every subscription requires a separate card ID and fan ID. Prices are explicitly labelled examples; both seats and fans are checked for overlap with the covered demo match. The model's block numbering still needs alignment with the club's official seat registry.
+
+![Subscription campaign with the integrated 3D seat picker](docs/platform/08-season-cards.jpg)
 
 **Architectural plans:** [drawing/model comparison](docs/plans/index.html) · [measurement report and remaining differences](docs/plans/REPORT.md). The supplied site and floor PDFs now calibrate the inner bowl, rounder corners and sector А’s lower rows and staircase positions. Exterior room layouts, levels and official seat inventory still need reconciliation.
 
@@ -209,7 +235,7 @@ The order limit (`MAX_SEATS`) is at the top of [`src/interaction.js`](src/intera
 
 ## Notes and limitations
 
-- **No backend yet:** availability is generated when the page loads, and booking is client-side only. Nothing is persisted and there is no payment. This is a front end waiting for an API.
+- **No backend yet:** availability is generated when the page loads, and booking is client-side only. The Angular platform keeps demo orders in the current tab's session storage; the standalone model keeps no order history after reload. There is no payment or real reservation.
 - **Unofficial model:** the model uses the supplied architectural plans and remains a demo for review. Dimensions, seating inventory, facade, roof engineering and site layout still need club verification. Sources and remaining differences are recorded in the [drawing-alignment report](docs/plans/REPORT.md).
 - **Performance:** the scene contains roughly 20k instanced spectator seats plus the park and hospitality areas. Older phones can use the recorded intro, and distant seats use a lighter detail level. Near views retain full seat geometry. Real-device performance is not comprehensively tested, and pinch-to-zoom is not implemented. Browsers without import-map support use the locally hosted `es-module-shims` helper. WebGL is required.
 
