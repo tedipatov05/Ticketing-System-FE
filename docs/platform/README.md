@@ -26,6 +26,25 @@ Angular 22.3 uses Node ^22.22.3, ^24.15.0 or >=26. Build output contains everyth
 
 For a deployment under `/club/`, use `npm run build --prefix platform -- --base-href /club/` and serve the output under that prefix. Routes use the URL hash, so no SPA rewrite rule is required. The viewer URL is resolved against `document.baseURI`. Serve all HTML with revalidation; hashed Angular assets can be immutable. Keep the platform and its iframe on the same origin. Do not apply an `X-Frame-Options: DENY` policy to the embedded stadium; `SAMEORIGIN` or CSP `frame-ancestors 'self'` supports the integration.
 
+### Vercel
+
+The root `vercel.json` explicitly builds the platform instead of publishing the original root `index.html`. In Vercel, keep **Root Directory** at the repository root (`.`) and select **Node.js 24.x**. The asset preparation step requires the shared stadium files outside `platform/`.
+
+The versioned configuration sets these build options:
+
+| Setting | Value |
+| --- | --- |
+| Framework | Other (`framework: null`) |
+| Install command | `npm ci --prefix platform` |
+| Build command | `npm run build --prefix platform` |
+| Output directory | `platform/dist/platform/browser` |
+
+Push the commit containing `vercel.json` to the branch Vercel deploys, then deploy that commit. A preview deployment uses the feature branch; the production domain follows the project's configured production branch. Redeploying an older commit will not include the fix.
+
+After deployment, `/` opens the Angular platform, `/#/season-cards` opens subscriptions, and `/stadium/index.html` opens the standalone stadium. Hash routing needs no catch-all rewrite: missing model assets must remain 404s instead of returning the Angular HTML. HTML entry points use cache revalidation.
+
+If the site still opens only the stadium, check the deployed commit, Root Directory and build log. The log should show asset preparation and `ng build`, with `platform/dist/platform/browser` published as output. This repository does not control the project's domain or production-branch settings.
+
 ## Architecture
 
 ```mermaid
